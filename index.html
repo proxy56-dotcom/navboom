@@ -423,6 +423,9 @@ button.calme{--b:var(--creme);background:#283858}.boite .calme{--b:#283858;backg
 @keyframes tourne{0%{transform:translate(calc(var(--px)*22),0)}25%{transform:translate(0,calc(var(--px)*6))}50%{transform:translate(calc(var(--px)*-22),0)}75%{transform:translate(0,calc(var(--px)*-6))}100%{transform:translate(calc(var(--px)*22),0)}}
 .pastille.courant{background:#283858;color:#f7e060}
 .arc{position:absolute;z-index:19;height:26px;margin-top:-13px;transform-origin:0 50%;pointer-events:none;background:#fff6a0;clip-path:polygon(0 42%,14% 10%,20% 45%,34% 5%,42% 50%,56% 12%,64% 55%,80% 8%,86% 42%,100% 40%,100% 58%,82% 60%,77% 34%,62% 92%,54% 40%,40% 95%,33% 34%,18% 88%,12% 40%,0 60%)}
+
+.intention.booste{background:#e87820;color:#fff}.pastille.force{background:#d8342b;color:#fff}
+.cible:not(.dessous){width:clamp(168px,13.8cqw,220px)}.nomme{gap:4px}.nomme .n{flex:0 1 auto;min-width:52px;padding:0 5px}.nomme .pastille{flex:none;padding:0 4px}
 </style>
 </head>
 <body>
@@ -450,7 +453,7 @@ const Images = { campagne: { barque: { src: 'data:image/png;base64,iVBORw0KGgoAA
 </script>
 <script>
 // Numéro de version, commun au duel et à la campagne : +1 à chaque version publiée.
-const VERSION_JEU = 18, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
+const VERSION_JEU = 19, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
 
 </script>
 <script>
@@ -1629,7 +1632,7 @@ const Accueil = (() => {
 const Aventure = (() => {
   // ---------- Réglages ----------
   // tourParTour : true, un joueur puis l'autre ; alterner : le premier change à chaque tour, sinon c'est toujours celui qui a créé la partie ; false, les deux jouent en même temps
-  const REGLES = { tourParTour: true, alterner: false, confusion: 2, seCogne: 5, pv: 20, mana: 3, pioche: 5, mainMax: 9, soinMort: 2, or: 15, durete: .4, hargne: 1, retourPV: 5, boss: 5, avantBoss: 16, bossOr: 30, rare: .3 }; // confusion : durée en tours ; seCogne : dégâts d'un ennemi confus qui se tape sans préparer d'attaque ; retourPV : PV d'un navire coulé après une victoire ; boss : tous les combien de combats ; avantBoss : PV minimum en arrivant devant lui ; bossOr : l'or qu'il donne ; soinMort : PV rendus à chacun par ennemi coulé ; durete et hargne : part de PV et dégâts en plus à chaque combat ; rare : chance qu'une carte rare puisse être proposée
+  const REGLES = { tourParTour: true, alterner: false, confusion: 2, cri: 3, criTours: 2, criChance: .4, seCogne: 5, pv: 20, mana: 3, pioche: 5, mainMax: 9, soinMort: 2, or: 15, durete: .4, hargne: 1, retourPV: 5, boss: 5, avantBoss: 16, bossOr: 30, rare: .3 }; // cri : dégâts en plus que la mouette donne à ses alliés, criTours : sa durée, criChance : chance qu'elle crie quand elle le peut ; confusion : durée en tours ; seCogne : dégâts d'un ennemi confus qui se tape sans préparer d'attaque ; retourPV : PV d'un navire coulé après une victoire ; boss : tous les combien de combats ; avantBoss : PV minimum en arrivant devant lui ; bossOr : l'or qu'il donne ; soinMort : PV rendus à chacun par ennemi coulé ; durete et hargne : part de PV et dégâts en plus à chaque combat ; rare : chance qu'une carte rare puisse être proposée
   // cible : 'ennemi', 'ami' (son navire ou celui de l'équipier), null (effet immédiat). {d:4} : dégâts, augmentés par la Poudre ; {b:4} : bouclier, augmenté par l'Acier. consume : une seule fois dans toute la partie, la carte quitte le paquet ; epuise : une fois par combat.
   const CARTES = {
     canon:     { nom: 'Coup de canon', drapeau: 'TIR', cout: 1, cible: 'ennemi', desc: '{d:4} dégâts à un ennemi.' },
@@ -1718,7 +1721,7 @@ const Aventure = (() => {
   function lancerCombat(e, rng, impose) {
     e.combat++; e.tour = 0; e.phase = 'combat';
     const g = impose || (e.combat === 1 ? GROUPES[0] : estBoss(e.combat) ? BOSS : tirage(e.combat % 3 ? GROUPES.slice(1) : ELITES, rng)), boss = g.includes('kraken'), plus = boss ? Math.max(1, e.combat / REGLES.boss) : 1 + REGLES.durete * (e.combat - 1);
-    e.ennemis = g.map((type, i) => { const pv = Math.round(ENNEMIS[type].pv * plus); return { uid: e.uid++, type, nom: ENNEMIS[type].nom, pv, pvMax: pv, bouclier: 0, feu: 0, repere: 0, filet: 0, confus: 0, electrise: false, coups: type === 'tentacule' && i ? 1 : 0, derniere: null, vole: null, or: 0, tient: null, rage: false, intention: null }; });
+    e.ennemis = g.map((type, i) => { const pv = Math.round(ENNEMIS[type].pv * plus); return { uid: e.uid++, type, nom: ENNEMIS[type].nom, pv, pvMax: pv, bouclier: 0, feu: 0, repere: 0, filet: 0, confus: 0, force: 0, forceTours: 0, electrise: false, coups: type === 'tentacule' && i ? 1 : 0, derniere: null, vole: null, or: 0, tient: null, rage: false, intention: null }; });
     for (const j of e.joueurs) Object.assign(j, { pioche: melanger(j.paquet.slice(), rng), main: [], defausse: [], jouees: [], retirees: [], bouclier: 0, offre: null, choix: null, renfort: null, coule: false, pv: Math.max(j.pv, boss ? REGLES.avantBoss : REGLES.retourPV) });
     debutTour(e, rng);
   }
@@ -1758,6 +1761,9 @@ const Aventure = (() => {
     if (x.type === 'vedetteVerte') return n % 2 ? { t: 'repare', nom: 'Répare', n: 6 + fort } : { t: 'attaque', nom: 'Attaque', n: 7 + fort, qui: vise };
     if (x.type === 'vedetteJaune') { const riches = [0, 1].filter(i => vivant(e.joueurs[i]) && e.joueurs[i].or > 0); return n % 2 === 0 && riches.length ? { t: 'pille', nom: 'Vole l\'or', n: 10, qui: tirage(riches, rng) } : { t: 'attaque', nom: 'Attaque', n: 9 + fort, qui: vise }; }
     if (x.type === 'vedetteNoire') return [{ t: 'attaque', nom: 'Bordée', n: 7 + fort, qui: 'tous' }, { t: 'attaque', nom: 'Gros obus', n: 14 + fort, qui: vise }, { t: 'protege', nom: 'Protège les siens', n: 8 + fort }][n % 3];
+    // La mouette : jamais de cri au premier tour, ni deux fois de suite, ni sans allié
+    if (n && x.derniere !== 'cri' && e.ennemis.some(y => y !== x && vivant(y)) && rng() < REGLES.criChance) { x.derniere = 'cri'; return { t: 'booste', nom: 'Excite les siens', n: REGLES.cri }; }
+    x.derniere = null;
     return !x.vole && n % 2 === 0 ? { t: 'vole', nom: 'Vole une carte', qui: vise } : { t: 'attaque', nom: 'Attaque', n: 4 + fort, qui: vise };
   }
   // L'encre cache tantôt les dégâts, tantôt la cible. Le moteur garde tout ; vue() n'envoie pas ce qui est caché.
@@ -1766,7 +1772,7 @@ const Aventure = (() => {
     if (x.type !== 'kraken' || x.rage || !vivant(x) || x.pv > x.pvMax / 2) return;
     x.rage = true; effet(e, 'rage', { sur: x.uid }); if (x.intention) noircir(x.intention, 0);
   }
-  const coup = x => Math.max(0, x.intention.n - x.filet);   // dégâts annoncés, filet compris
+  const coup = x => Math.max(0, x.intention.n + x.force - x.filet);   // dégâts annoncés, filet compris
 
   function blesser(x, n) { const b = Math.min(x.bouclier, n); x.bouclier -= b; const p = Math.min(x.pv, n - b); x.pv -= p; return { n: p, bloque: b }; }
   function frapper(e, p, x, n) {
@@ -1780,6 +1786,8 @@ const Aventure = (() => {
   function proteger(e, p, q, n) { const j = e.joueurs[q]; n += e.joueurs[p].acier; j.bouclier += n; effet(e, 'bouclier', { p: q, n, ...etatDe(j) }); } // l'Acier de celui qui joue la carte
   function mort(e, x) {
     effet(e, 'mort', { sur: x.uid }); x.intention = null; x.feu = 0;
+    const seuls = e.ennemis.filter(vivant), m = seuls[0]; // plus personne à exciter : la mouette attaque
+    if (seuls.length === 1 && m.intention && m.intention.t === 'booste') { const q = m.uid % 2; m.intention = { t: 'attaque', nom: 'Attaque', n: 4 + Math.floor((e.combat - 1) * REGLES.hargne), qui: vivant(e.joueurs[q]) ? q : 1 - q }; }
     if (x.type !== 'tentacule') e.joueurs.forEach((j, q) => { if (vivant(j)) soigner(e, q, REGLES.soinMort); });
     if (x.tient != null) { const j = e.joueurs[x.tient]; if (vivant(j)) { j.mana++; j.fini = false; effet(e, 'libere', { p: x.tient }); } x.tient = null; }
     if (x.or) { const v = x.pille; e.joueurs[v].or += x.or; effet(e, 'orRendu', { p: v, n: x.or }); x.or = 0; }
@@ -1827,6 +1835,7 @@ const Aventure = (() => {
   function tourEnnemi(e, rng) {
     for (const j of e.joueurs) { j.defausse.push(...j.main, ...j.jouees); j.main = []; j.jouees = []; }
     for (const x of e.ennemis) x.bouclier = 0;
+    let cri = null; // son effet commence au tour suivant, une fois les dégâts annoncés
     effet(e, 'ennemis', {});
     for (const x of e.ennemis) {
       if (!vivant(x)) continue;
@@ -1837,6 +1846,7 @@ const Aventure = (() => {
         if (sort === 1) { effet(e, 'rate', { sur: x.uid }); continue; }
         if (sort === 2) { const r = blesser(x, i.t === 'attaque' ? coup(x) : REGLES.seCogne); effet(e, 'seTape', { sur: x.uid, ...r, ...etatDe(x) }); if (vivant(x)) enrager(e, x); else mort(e, x); continue; }
       }
+      if (i.t === 'booste') { cri = x; continue; }
       if (i.t === 'protege') { for (const y of e.ennemis) if (vivant(y)) { y.bouclier += i.n; effet(e, 'abri', { sur: y.uid, de: x.uid, n: i.n, ...etatDe(y) }); } continue; }
       if (i.t === 'repare') { const y = e.ennemis.filter(vivant).sort((a, b) => (b.pvMax - b.pv) - (a.pvMax - a.pv))[0], n = Math.min(i.n, y.pvMax - y.pv); y.pv += n; if (n) effet(e, 'repare', { sur: y.uid, de: x.uid, n, ...etatDe(y) }); continue; }
       if (i.qui !== 'tous' && !vivant(e.joueurs[i.qui])) i.qui = 1 - i.qui;   // sa cible a déjà coulé
@@ -1857,6 +1867,8 @@ const Aventure = (() => {
       }
       if (!e.joueurs.some(vivant)) { e.phase = 'fin'; return; }
     }
+    for (const x of e.ennemis) if (x.forceTours && !--x.forceTours) x.force = 0;
+    if (cri) { effet(e, 'cri', { sur: cri.uid }); for (const y of e.ennemis) if (y !== cri && vivant(y)) { y.force = REGLES.cri; y.forceTours = REGLES.criTours; effet(e, 'force', { sur: y.uid, n: y.force }); } }
     if (!victoire(e, rng)) debutTour(e, rng);
   }
 
@@ -1989,6 +2001,7 @@ const Scene = (() => {
     attrape: () => `<svg class="picto" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4" d="M6 23V14Q6 3 14 3Q21 3 21 9Q21 14 16 14Q12 14 13 10"/></svg>`,
     pret: () => `<svg class="picto" viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M6 1H8V3H7V4H6V5H5V6H4V7H3V6H2V5H1V4H0V2H1V3H2V4H3V5H4V4H5V2H6z"/></svg>`,
     joue: () => `<svg class="picto" viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M1 0H3V1H4V2H5V3H6V5H5V6H4V7H3V8H1z"/></svg>`,
+    booste: () => `<svg class="picto" viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M3 0H5V1H6V2H7V3H8V4H5V8H3V4H0V3H1V2H2V1H3z"/></svg>`,
     eclair: () => `<svg class="picto" viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M4 0H7V1H6V2H5V3H7V4H6V5H5V6H4V7H3V8H2V6H3V5H1V4H2V2H3V1H4z"/></svg>`,
     sablier: () => `<svg class="picto" viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M1 0H7V1H6V3H5V5H6V7H7V8H1V7H2V5H3V3H2V1H1z"/></svg>`,
     feu: () => `<svg class="picto" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1Q21 9 20 15A8 8 0 0 1 4 15Q4 10 8 7Q8 10 10 11Q9 5 12 1z"/></svg>`,
@@ -2335,8 +2348,8 @@ const Campagne = (() => {
     const b = $(`[data-ennemi="${x.uid}"]`), i = x.intention; if (!b) return; b.classList.toggle('mort', x.pv <= 0); if (x.pv <= 0) return; montres.set(x.uid, x); b.classList.toggle('bas-pv', x.pv <= x.pvMax * .25); b.classList.toggle('mi-pv', x.pv > x.pvMax * .25 && x.pv <= x.pvMax * .5);
     const qui = i && i.qui, chiffree = i && (i.n != null || i.cache === 'n'), vers = i && i.cache === 'qui' ? 'on ne sait pas qui' : qui === 'tous' ? 'vous deux' : qui === v.p ? 'toi' : qui != null ? v.joueurs[qui].nom : '';
     const marque = qui === 'tous' ? logo(v.joueurs[0]) + logo(v.joueurs[1]) : qui != null ? logo(v.joueurs[qui]) : '';
-    b.innerHTML = `${i ? `<span class="intention ${i.cache ? 'encre' : i.t} ${qui === v.p || qui === 'tous' ? 'pour-moi' : ''}" title="${esc(i.nom)}${vers ? ' : ' + esc(vers) : ''}">${Scene.picto(i.t)}<span>${esc(i.nom)}</span>${chiffree ? `<strong>${i.n == null ? '?' : i.n}</strong>` : ''}${marque}${i.cache === 'qui' ? '<strong>→ ?</strong>' : ''}</span>` : ''}
-      <span class="nomme"><span class="n">${esc(x.nom)}</span>${x.protege ? `<span class="pastille" title="Ses tentacules le protègent : coupe-les d'abord">${Scene.picto('protege')}Intouchable</span>` : ''}${x.tient != null ? `<span class="pastille filet" title="Coupe-la pour libérer ce navire">${x.tient === v.p ? 'Te tient' : 'Tient ' + logo(v.joueurs[x.tient])}</span>` : ''}${x.bouclier ? `<span class="pastille" title="Bouclier">${Scene.picto('protege')}${x.bouclier}</span>` : ''}${x.feu ? `<span class="pastille feu" title="Feu : perd ${x.feu} PV à son tour">${Scene.picto('feu')}${x.feu}</span>` : ''}${x.repere ? `<span class="pastille repere" title="Repéré : chaque tir fait plus mal">+${x.repere}</span>` : ''}${x.electrise ? `<span class="pastille courant" title="Électrisé : quand un ennemi électrisé est touché, les autres électrisés perdent 1 PV">${Scene.picto('eclair')}</span>` : ''}${x.confus ? `<span class="pastille etourdi" title="Confus : une chance sur trois de taper, de rater ou de se taper lui-même">Confus ${x.confus}</span>` : ''}${x.filet ? `<span class="pastille filet" title="Pris au filet : frappe moins fort">−${x.filet}</span>` : ''}${x.or ? `<span class="pastille or" title="Or volé : coule-la pour le récupérer">${x.or} or</span>` : ''}</span>
+    b.innerHTML = `${i ? `<span class="intention ${i.cache ? 'encre' : i.t} ${qui === v.p || qui === 'tous' ? 'pour-moi' : ''}" title="${esc(i.nom)}${vers ? ' : ' + esc(vers) : ''}">${Scene.picto(i.t)}<span>${esc(i.nom)}</span>${chiffree ? `<strong>${i.n == null ? '?' : i.t === 'booste' ? '+' + i.n : i.n}</strong>` : ''}${marque}${i.cache === 'qui' ? '<strong>→ ?</strong>' : ''}</span>` : ''}
+      <span class="nomme"><span class="n">${esc(x.nom)}</span>${x.protege ? `<span class="pastille" title="Ses tentacules le protègent : coupe-les d'abord">${Scene.picto('protege')}Intouchable</span>` : ''}${x.tient != null ? `<span class="pastille filet" title="Coupe-la pour libérer ce navire">${x.tient === v.p ? 'Te tient' : 'Tient ' + logo(v.joueurs[x.tient])}</span>` : ''}${x.bouclier ? `<span class="pastille" title="Bouclier">${Scene.picto('protege')}${x.bouclier}</span>` : ''}${x.feu ? `<span class="pastille feu" title="Feu : perd ${x.feu} PV à son tour">${Scene.picto('feu')}${x.feu}</span>` : ''}${x.repere ? `<span class="pastille repere" title="Repéré : chaque tir fait plus mal">+${x.repere}</span>` : ''}${x.force ? `<span class="pastille force" title="Excité par la mouette : ses attaques font ${x.force} dégâts de plus, encore ${x.forceTours} tour${x.forceTours > 1 ? 's' : ''}">${Scene.picto('booste')}${x.force}</span>` : ''}${x.electrise ? `<span class="pastille courant" title="Électrisé : quand un ennemi électrisé est touché, les autres électrisés perdent 1 PV">${Scene.picto('eclair')}</span>` : ''}${x.confus ? `<span class="pastille etourdi" title="Confus : une chance sur trois de taper, de rater ou de se taper lui-même">Confus ${x.confus}</span>` : ''}${x.filet ? `<span class="pastille filet" title="Pris au filet : frappe moins fort">−${x.filet}</span>` : ''}${x.or ? `<span class="pastille or" title="Or volé : coule-la pour le récupérer">${x.or} or</span>` : ''}</span>
       <span class="barre" style="--p:${x.pv / x.pvMax * 100}%"><i></i><span>${x.pv} / ${x.pvMax}</span></span>`;
     b.setAttribute('aria-label', `${x.nom}, ${x.pv} points de vie${x.bouclier ? `, bouclier ${x.bouclier}` : ''}${i ? `. Prépare : ${i.nom}${chiffree ? ' ' + (i.n == null ? 'dégâts cachés' : i.n) : ''}${vers ? ' contre ' + vers : ''}` : ''}`);
   }
@@ -2463,6 +2476,8 @@ const Campagne = (() => {
       else if (f.t === 'confus') { const e = $(s); if (e) e.classList.add('confus'); chiffre(s, 'Confus !', 'mot'); son('sort'); await attendre(350); }
       else if (f.t === 'electrise') { chiffre(s, 'Électrisé', 'mot'); await attendre(250); }
       else if (f.t === 'arc') { const a = centre('#f-' + f.de), b = centre(s); if (a && b) { const d = poserElement('arc', a); d.style.width = Math.hypot(b[0] - a[0], b[1] - a[1]) + 'px'; d.style.rotate = Math.atan2(b[1] - a[1], b[0] - a[0]) + 'rad'; anime(d, [{ opacity: 1 }, { opacity: .3, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], 380); } son('sort'); chiffre(s, f.n ? '−' + f.n : 'Bloqué', f.n ? '' : 'garde'); noter(f, vue); await attendre(220); }
+      else if (f.t === 'cri') { elan(s, 0, -40); chiffre(s, 'KRAAA !', 'mot'); son('vole'); await attendre(600); }
+      else if (f.t === 'force') { secouer(s, 6); chiffre(s, `+${f.n} dégâts`); son('sort'); await attendre(400); }
       else if (f.t === 'rate') { secouer(s, 14); chiffre(s, 'Rate son coup !', 'mot'); son('vole'); await attendre(750); }
       else if (f.t === 'seTape') { elan(s, 30, -10); await attendre(200); boum(s); secouer(s, 14); son('recu'); chiffre(s, 'Se tape !', 'mot'); await attendre(450); if (f.bloque) chiffre(s, `Bloqué ${f.bloque}`, 'garde'); if (f.n) chiffre(s, '−' + f.n); noter(f, vue); await attendre(550); }
       else if (f.t === 'prime') { chiffre(s, `+${f.n} ${A.RENFORTS[f.k].nom}`, 'mot'); son('bouclier'); await attendre(250); }
@@ -2490,7 +2505,7 @@ const Campagne = (() => {
   // ---------- Règles, clavier, démarrage ----------
   $('#c-regles .corps').innerHTML = `<p>Vous êtes deux, contre les ennemis en face. Coulez-les tous avant qu'ils ne coulent vos deux navires.</p>
     <h3>Un tour</h3><ul><li>${A.REGLES.tourParTour ? 'L\'un joue, puis l\'autre, puis les ennemis. ' + (A.REGLES.alterner ? 'Le premier à jouer change à chaque tour.' : 'L\'ordre reste le même toute la partie.') : 'Vous jouez en même temps.'} Chacun a ${A.REGLES.mana} mana et ${A.REGLES.pioche} cartes. Un écrou, c'est 1 mana : ceux en haut d'une carte sont son prix.</li><li>Clique sur une carte, puis sur sa cible. Les touches 1 à 9 choisissent une carte, E finit le tour.</li><li>Au-dessus de chaque ennemi, tu vois ce qu'il prépare, ses dégâts et qui il vise. Une ligne rouge va de l'ennemi vers le navire visé. Le contour jaune veut dire que c'est toi.</li>${A.REGLES.tourParTour ? '<li>Si ton équipier te donne du mana ou une carte après ton tour, tu peux rejouer.</li>' : ''}<li>Quand vous avez fini tous les deux, les ennemis jouent. Les cartes pas jouées partent à la défausse.</li></ul>
-    <h3>Bouclier et vie</h3><ul><li>Le bouclier encaisse les coups avant la vie, puis disparaît au début de votre tour suivant.</li><li>Un navire coulé revient avec ${A.REGLES.retourPV} PV si l'autre gagne le combat. Le survivant peut aussi lui rendre tous ses PV, à la place de ses deux choix.</li><li>La mouette vole une carte. Coule-la pour la récupérer tout de suite ; sinon, elle revient au combat suivant.</li></ul>
+    <h3>Bouclier et vie</h3><ul><li>Le bouclier encaisse les coups avant la vie, puis disparaît au début de votre tour suivant.</li><li>Un navire coulé revient avec ${A.REGLES.retourPV} PV si l'autre gagne le combat. Le survivant peut aussi lui rendre tous ses PV, à la place de ses deux choix.</li><li>La mouette vole une carte. Coule-la pour la récupérer tout de suite ; sinon, elle revient au combat suivant.</li><li>De temps en temps, la mouette excite ses alliés : leurs attaques font ${A.REGLES.cri} dégâts de plus pendant ${A.REGLES.criTours} tours.</li></ul>
     <h3>Les vedettes</h3><ul><li><b>Grise :</b> elle attaque et protège les siens.</li><li><b>Rouge :</b> elle tape fort.</li><li><b>Verte :</b> elle répare l'ennemi le plus abîmé.</li><li><b>Jaune :</b> elle vole votre or. Coule-la pour le récupérer.</li><li><b>Noire :</b> l'élite, très solide. Elle arrive tous les 3 combats.</li></ul>
     <h3>Le Kraken</h3><ul><li>Le boss arrive au ${A.REGLES.boss}e combat. Vos navires sont réparés jusqu'à ${A.REGLES.avantBoss} PV avant de l'affronter, et complètement quand vous l'avez vaincu.</li><li>Tant qu'il a une tentacule, son corps est intouchable. Seul le filet marche sur lui.</li><li>Une tentacule peut attraper ton navire : tu as 1 mana de moins par tour. Coupez-la et tu récupères ton mana tout de suite.</li><li>À la moitié de sa vie, il enrage. Il tape plus fort et son encre cache soit ses dégâts, soit sa cible.</li></ul>
     <h3>Après le combat</h3><ul><li>Chaque ennemi coulé vous rend ${A.REGLES.soinMort} PV à tous les deux. Les tentacules ne comptent pas.</li><li>Chacun choisit une carte ou de l'or, puis un renfort gardé toute la partie :<br>${Object.values(A.RENFORTS).map(r => `<b>${r.nom} :</b> ${r.desc}${r.boss ? ' Seulement après le Kraken.' : ''}`).join('<br>')}</li><li>Les combats sont de plus en plus durs.</li></ul><h3>Les cartes à usage limité</h3><ul><li><b>Se consume</b> (flamme) : une seule fois dans toute la partie. Une fois jouée, la carte quitte ton paquet.</li><li><b>S'épuise</b> (sablier) : une fois par combat. Elle revient au combat suivant.</li></ul><h3>La confusion</h3><p>Un ennemi confus a une chance sur trois de taper normalement, une de rater, et une de se taper lui-même avec sa propre attaque. Ça dure ${A.REGLES.confusion} tours.</p><h3>L'électricité</h3><p>Un ennemi électrisé le reste tout le combat. Chaque tir sur lui fait aussi 1 dégât à tous les autres ennemis électrisés.</p>
