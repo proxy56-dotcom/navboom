@@ -401,6 +401,20 @@ button.calme{--b:var(--creme);background:#283858}.boite .calme{--b:#283858;backg
 .carte-jouee{position:absolute;z-index:25;width:132px;height:176px;pointer-events:none;transform:translate(-50%,-50%)}
 .gain.don{--b:var(--jaune);width:200px}.gain.don strong{font-size:28px;overflow-wrap:anywhere}
 .quai-joueur.moi .pret:not(.joue){background:#48a860}
+
+/* Ordre du tour, renforts, cartes qui se consument */
+.entete .titre{position:absolute;left:35.5%;top:6px;transform:translateX(-50%);display:grid;justify-items:center;gap:7px}.entete .titre h1{position:static;transform:none;font-size:22px;padding:2px 12px}
+.ordre{list-style:none;padding:0;display:flex;gap:18px;font-size:18px}.ordre li{position:relative;display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;background:var(--creme);color:var(--texte);box-shadow:0 0 0 3px #181c28}.ordre li span{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ordre li+li::before{content:"";position:absolute;left:-15px;top:9px;width:9px;height:16px;background:#181c28;clip-path:polygon(0 0,33% 0,33% 25%,66% 25%,66% 38%,100% 38%,100% 62%,66% 62%,66% 75%,33% 75%,33% 100%,0 100%)}
+.ordre .actif{background:var(--jaune);box-shadow:0 0 0 3px #181c28,0 0 0 6px var(--jaune)}.ordre .fait{background:#8890a0;color:#283048}.ordre .fait .vignette{filter:grayscale(1);opacity:.6}
+.vignette{display:block;flex:none;background-size:400% 100%}
+.quai-joueur .pret.apres,.quai-joueur.moi .pret.apres{background:#506080;color:#fff}.quai-joueur .pret{font-size:20px}
+.renforts{position:absolute;right:0;bottom:calc(100% + 4px);display:flex;gap:5px}.renforts>span{display:flex;align-items:center;gap:3px;padding:0 5px;height:24px;background:var(--nuit);color:#fff;font-size:18px}.renforts .renfort{width:16px;height:16px}.renfort{image-rendering:pixelated}
+.gain .renfort,.gain .ecrou{width:80px;height:80px}.gain em{font-style:normal;color:#207840;min-height:1.2em}
+.face .plus{color:#187038}.consume{margin-top:auto;display:flex;align-items:center;gap:3px;color:#c04010;font-size:16px;line-height:1}.consume .picto{width:14px;height:14px}
+.tard{position:absolute;left:50%;top:-8px;transform:translateX(-50%);z-index:2;background:#506080;color:#fff;font-size:16px;line-height:20px;padding:0 6px;white-space:nowrap}
+#j-0+.prise+.quai-joueur .pret,#j-0+.quai-joueur .pret{left:34%}
+.plaque .minis{min-width:0;overflow:hidden}.plaque .ligne3>:first-child{flex:none}
 </style>
 </head>
 <body>
@@ -428,7 +442,7 @@ const Images = { campagne: { barque: { src: 'data:image/png;base64,iVBORw0KGgoAA
 </script>
 <script>
 // Numéro de version, commun au duel et à la campagne : +1 à chaque version publiée.
-const VERSION_JEU = 16, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
+const VERSION_JEU = 17, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
 
 </script>
 <script>
@@ -1607,22 +1621,34 @@ const Accueil = (() => {
 const Aventure = (() => {
   // ---------- Réglages ----------
   // tourParTour : true, un joueur puis l'autre (le premier change à chaque tour) ; false, les deux jouent en même temps
-  const REGLES = { tourParTour: true, pv: 20, mana: 3, pioche: 5, mainMax: 9, recupPV: 2, or: 15, retourPV: 5, boss: 5, avantBoss: 16, bossPV: 8, bossOr: 30 }; // retourPV : PV d'un navire coulé après une victoire ; boss : tous les combien de combats ; avantBoss : PV minimum en arrivant devant lui ; bossPV et bossOr : ses récompenses
-  // cible : 'ennemi', 'ami' (son navire ou celui de l'équipier), null (effet immédiat)
+  const REGLES = { tourParTour: true, pv: 20, mana: 3, pioche: 5, mainMax: 9, soinMort: 2, or: 15, durete: .4, hargne: 1, retourPV: 5, boss: 5, avantBoss: 16, bossOr: 30, rare: .3 }; // retourPV : PV d'un navire coulé après une victoire ; boss : tous les combien de combats ; avantBoss : PV minimum en arrivant devant lui ; bossOr : l'or qu'il donne ; soinMort : PV rendus à chacun par ennemi coulé ; durete et hargne : part de PV et dégâts en plus à chaque combat ; rare : chance qu'une carte rare puisse être proposée
+  // cible : 'ennemi', 'ami' (son navire ou celui de l'équipier), null (effet immédiat). {d:4} : dégâts, augmentés par la Poudre ; {b:4} : bouclier, augmenté par l'Acier. unique : la carte se consume, elle revient au combat suivant.
   const CARTES = {
-    canon:     { nom: 'Coup de canon', drapeau: 'TIR', cout: 1, cible: 'ennemi', desc: '4 dégâts à un ennemi.' },
-    blindage:  { nom: 'Blindage', drapeau: 'P', cout: 1, cible: 'ami', desc: '4 de bouclier pour toi ou ton équipier.' },
-    double:    { nom: 'Double tir', drapeau: 'DOUBLE', cout: 1, cible: 'ennemi', desc: '2 tirs de 3 dégâts sur un ennemi.' },
-    bordee:    { nom: 'Bordée', drapeau: 'B', cout: 2, cible: null, desc: '5 dégâts à tous les ennemis.' },
-    rouge:     { nom: 'Boulet rouge', drapeau: 'FEU', cout: 1, cible: 'ennemi', desc: '3 dégâts, puis le feu : 3, 2 et 1.' },
-    abordage:  { nom: 'À l\'abordage', drapeau: 'SABRES', cout: 2, cible: 'ennemi', desc: '11 dégâts à un ennemi.' },
+    canon:     { nom: 'Coup de canon', drapeau: 'TIR', cout: 1, cible: 'ennemi', desc: '{d:4} dégâts à un ennemi.' },
+    blindage:  { nom: 'Blindage', drapeau: 'P', cout: 1, cible: 'ami', desc: '{b:4} de bouclier pour toi ou ton équipier.' },
+    double:    { nom: 'Double tir', drapeau: 'DOUBLE', cout: 1, cible: 'ennemi', desc: '2 tirs de {d:3} dégâts sur un ennemi.' },
+    bordee:    { nom: 'Bordée', drapeau: 'B', cout: 2, cible: null, desc: '{d:5} dégâts à tous les ennemis.' },
+    rouge:     { nom: 'Boulet rouge', drapeau: 'FEU', cout: 1, cible: 'ennemi', desc: '{d:3} dégâts, puis le feu : 3, 2 et 1.' },
+    abordage:  { nom: 'À l\'abordage', drapeau: 'SABRES', cout: 2, cible: 'ennemi', desc: '{d:11} dégâts à un ennemi.' },
     reperage:  { nom: 'Repérage', drapeau: 'CIBLE', cout: 1, cible: 'ennemi', desc: 'Ce tour, chaque tir sur lui fait 2 dégâts de plus.' },
     filet:     { nom: 'Filet', drapeau: 'FILET', cout: 1, cible: 'ennemi', desc: 'Ce tour, ses coups font 4 dégâts de moins.' },
-    reparation:{ nom: 'Réparation', drapeau: 'W', cout: 1, cible: 'ami', unique: true, desc: 'Rend 4 PV à toi ou ton équipier. Une fois par combat.' },
-    appat:     { nom: 'Par ici !', drapeau: 'APPAT', cout: 1, cible: null, desc: '6 de bouclier. Ce tour, les ennemis te visent tous.' },
+    reparation:{ nom: 'Kit de secours', drapeau: 'W', cout: 1, cible: 'ami', unique: true, desc: 'Rend 4 PV à toi ou ton équipier.' },
+    plaque:    { nom: 'Double plaque', drapeau: 'PLAQUE', cout: 1, cible: 'ami', desc: '2 fois {b:2} de bouclier pour toi ou ton équipier.' },
+    mitraille: { nom: 'Mitraille', drapeau: 'MITRAILLE', cout: 1, cible: 'ennemi', desc: '4 tirs de {d:1} sur un ennemi.' },
+    salve:     { nom: 'Dernière salve', drapeau: 'SALVE', cout: 1, cible: 'ennemi', unique: true, desc: '{d:12} dégâts à un ennemi.' },
+    carenage:  { nom: 'Grand carénage', drapeau: 'CARENAGE', cout: 2, cible: null, unique: true, rare: true, desc: 'Rend 5 PV à vous deux.' },
+    appat:     { nom: 'Par ici !', drapeau: 'APPAT', cout: 1, cible: null, desc: '{b:6} de bouclier. Ce tour, les ennemis te visent tous.' },
     rhum:      { nom: 'Ration de rhum', drapeau: 'RHUM', cout: 0, cible: null, desc: '1 mana pour toi et 1 pour ton équipier.' },
     tournee:   { nom: 'Tournée générale', drapeau: 'TOURNEE', cout: 0, cible: null, desc: 'Toi et ton équipier piochez 1 carte.' },
   };
+  // Choisis après un combat, gardés toute la partie. boss : seulement après avoir vaincu le Kraken.
+  const RENFORTS = {
+    poudre: { nom: 'Poudre', desc: '+1 dégât à chacun de tes tirs.' },
+    acier:  { nom: 'Acier', desc: '+1 à chaque bouclier de tes cartes, même donné à l\'autre.' },
+    coque:  { nom: 'Coque', desc: '+2 PV maximum, et tu récupères 2 PV.' },
+    ecrou:  { nom: 'Écrou', desc: '+1 mana à chaque tour.', boss: true },
+  };
+  const texte = (id, j) => CARTES[id].desc.replace(/\{(.):(\d+)\}/g, (_, t, n) => +n + (j ? t === 'd' ? j.poudre : j.acier : 0));
   const BASE = ['canon', 'canon', 'canon', 'canon', 'blindage', 'blindage', 'blindage'];
   const CAPITAINES = {
     canon:   { titre: 'Canonnier', desc: 'Il tape fort et met le feu.', cartes: ['rouge', 'rouge', 'bordee'] },
@@ -1644,15 +1670,15 @@ const Aventure = (() => {
     vedetteJaune: { nom: 'Vedette jaune', pv: 34 },   // vole l'or
     vedetteNoire: { nom: 'Vedette noire', pv: 72 },   // l'élite, tous les 3 combats
     mouette: { nom: 'Mouette voleuse', pv: 15 },
-    kraken: { nom: 'Kraken', pv: 80 },          // le boss : intouchable tant qu'une tentacule vit, enragé à mi-vie
-    tentacule: { nom: 'Tentacule', pv: 26 },    // attrape un joueur, qui perd 1 mana par tour
+    kraken: { nom: 'Kraken', pv: 120 },          // le boss : intouchable tant qu'une tentacule vit, enragé à mi-vie
+    tentacule: { nom: 'Tentacule', pv: 40 },    // attrape un joueur, qui perd 1 mana par tour
   };
   const GROUPES = [['requin', 'barque', 'mouette'], ['requin', 'vedetteRouge', 'mouette'], ['vedetteVerte', 'requin', 'mouette'], ['requin', 'vedetteJaune', 'mouette'], ['vedetteVerte', 'vedetteRouge', 'mouette'], ['barque', 'vedetteJaune', 'mouette']];
   const ELITES = [['mouette', 'vedetteNoire'], ['vedetteVerte', 'vedetteNoire']];
 
   const BOSS = ['tentacule', 'kraken', 'tentacule'];
   const estBoss = n => n > 0 && n % REGLES.boss === 0;
-  const gains = n => estBoss(n) ? { pv: REGLES.bossPV, or: REGLES.bossOr } : { pv: REGLES.recupPV, or: REGLES.or };
+  const gains = n => ({ or: estBoss(n) ? REGLES.bossOr : REGLES.or, renforts: Object.keys(RENFORTS).filter(k => !RENFORTS[k].boss || estBoss(n)) });
 
   const a = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const refus = m => { throw new Error(m); };
@@ -1662,8 +1688,8 @@ const Aventure = (() => {
   const vivant = x => x.pv > 0;
 
   function nouveau(noms) {
-    return { phase: 'capitaine', combat: 0, tour: 0, actif: null, uid: 1, fx: [], fxId: 0, ennemis: [],
-      joueurs: noms.map(n => ({ nom: nomPropre(n), nation: null, capitaine: null, pv: REGLES.pv, pvMax: REGLES.pv, bouclier: 0, mana: 0, or: 0, paquet: [], pioche: [], main: [], defausse: [], jouees: [], retirees: [], fini: false, passe: false, coule: false, offre: null, choix: null })) };
+    return { phase: 'capitaine', combat: 0, tour: 0, actif: null, premier: null, uid: 1, fx: [], fxId: 0, ennemis: [],
+      joueurs: noms.map(n => ({ nom: nomPropre(n), nation: null, capitaine: null, pv: REGLES.pv, pvMax: REGLES.pv, bouclier: 0, mana: 0, or: 0, poudre: 0, acier: 0, ecrou: 0, renfort: null, paquet: [], pioche: [], main: [], defausse: [], jouees: [], retirees: [], fini: false, passe: false, coule: false, offre: null, choix: null })) };
   }
   // Un effet garde la vie et le bouclier obtenus, pour que l'écran puisse le rejouer dans l'ordre.
   const effet = (e, t, d) => { e.fx.push({ id: ++e.fxId, t, ...d }); if (e.fx.length > 80) e.fx.shift(); };
@@ -1678,18 +1704,18 @@ const Aventure = (() => {
   }
   function lancerCombat(e, rng, impose) {
     e.combat++; e.tour = 0; e.phase = 'combat';
-    const g = impose || (e.combat === 1 ? GROUPES[0] : estBoss(e.combat) ? BOSS : tirage(e.combat % 3 ? GROUPES.slice(1) : ELITES, rng)), boss = g.includes('kraken'), plus = boss ? Math.max(1, e.combat / REGLES.boss) : 1 + .15 * (e.combat - 1);
+    const g = impose || (e.combat === 1 ? GROUPES[0] : estBoss(e.combat) ? BOSS : tirage(e.combat % 3 ? GROUPES.slice(1) : ELITES, rng)), boss = g.includes('kraken'), plus = boss ? Math.max(1, e.combat / REGLES.boss) : 1 + REGLES.durete * (e.combat - 1);
     e.ennemis = g.map((type, i) => { const pv = Math.round(ENNEMIS[type].pv * plus); return { uid: e.uid++, type, nom: ENNEMIS[type].nom, pv, pvMax: pv, bouclier: 0, feu: 0, repere: 0, filet: 0, coups: type === 'tentacule' && i ? 1 : 0, derniere: null, vole: null, or: 0, tient: null, rage: false, intention: null }; });
-    for (const j of e.joueurs) Object.assign(j, { pioche: melanger(j.paquet.slice(), rng), main: [], defausse: [], jouees: [], retirees: [], bouclier: 0, offre: null, choix: null, coule: false, pv: Math.max(j.pv, boss ? REGLES.avantBoss : REGLES.retourPV) });
+    for (const j of e.joueurs) Object.assign(j, { pioche: melanger(j.paquet.slice(), rng), main: [], defausse: [], jouees: [], retirees: [], bouclier: 0, offre: null, choix: null, renfort: null, coule: false, pv: Math.max(j.pv, boss ? REGLES.avantBoss : REGLES.retourPV) });
     debutTour(e, rng);
   }
   const prises = (e, p) => e.ennemis.filter(x => vivant(x) && x.tient === p).length;
   const protege = (e, x) => x.type === 'kraken' && e.ennemis.some(y => y.type === 'tentacule' && vivant(y));
   function debutTour(e, rng) {
     e.tour++; for (const x of e.ennemis) x.intention = null; for (const j of e.joueurs) j.passe = false;
-    for (const j of e.joueurs) { j.bouclier = 0; j.mana = vivant(j) ? Math.max(1, REGLES.mana - prises(e, e.joueurs.indexOf(j))) : 0; j.fini = !vivant(j); if (vivant(j)) piocher(e, j, REGLES.pioche, rng); }
+    for (const j of e.joueurs) { j.bouclier = 0; j.mana = vivant(j) ? Math.max(1, REGLES.mana + j.ecrou - prises(e, e.joueurs.indexOf(j))) : 0; j.fini = !vivant(j); if (vivant(j)) piocher(e, j, REGLES.pioche, rng); }
     for (const x of e.ennemis) if (vivant(x)) { x.repere = 0; x.filet = 0; x.intention = prevoir(e, x, rng); }
-    const q = (e.tour + e.combat) % 2; e.actif = !REGLES.tourParTour ? null : vivant(e.joueurs[q]) ? q : 1 - q;
+    const q = (e.tour + e.combat) % 2; e.actif = !REGLES.tourParTour ? null : vivant(e.joueurs[q]) ? q : 1 - q; e.premier = e.actif;
     effet(e, 'tour', { n: e.tour, p: e.actif });
   }
   // Fin de tour d'un joueur : la main passe à l'autre s'il n'a pas joué, ou si une carte ou du mana reçu lui permet de rejouer.
@@ -1701,7 +1727,7 @@ const Aventure = (() => {
   }
   // Ce que l'ennemi prépare. qui : 0, 1 ou 'tous'.
   function prevoir(e, x, rng) {
-    const fort = Math.floor((e.combat - 1) / 2), vise = tirage([0, 1].filter(i => vivant(e.joueurs[i])), rng), n = x.coups++;
+    const fort = Math.floor((e.combat - 1) * REGLES.hargne), vise = tirage([0, 1].filter(i => vivant(e.joueurs[i])), rng), n = x.coups++;
     if (x.type === 'tentacule') {
       const libres = [0, 1].filter(q => vivant(e.joueurs[q]) && !prises(e, q) && !e.ennemis.some(y => y.intention && y.intention.t === 'attrape' && y.intention.qui === q));
       return x.tient != null ? { t: 'attaque', nom: 'Serre fort', n: 4 + fort, qui: x.tient } : n % 2 === 0 && libres.length ? { t: 'attrape', nom: 'Attrape', qui: tirage(libres, rng) } : { t: 'attaque', nom: 'Fouette', n: 6 + fort, qui: vise };
@@ -1732,11 +1758,14 @@ const Aventure = (() => {
   function blesser(x, n) { const b = Math.min(x.bouclier, n); x.bouclier -= b; const p = Math.min(x.pv, n - b); x.pv -= p; return { n: p, bloque: b }; }
   function frapper(e, p, x, n) {
     if (!vivant(x)) return;
-    const r = blesser(x, n + x.repere); effet(e, 'tir', { de: p, sur: x.uid, ...r, ...etatDe(x) });
+    const r = blesser(x, n + x.repere + e.joueurs[p].poudre); effet(e, 'tir', { de: p, sur: x.uid, ...r, ...etatDe(x) });
     if (!vivant(x)) mort(e, x); else enrager(e, x);
   }
+  function soigner(e, q, n) { const j = e.joueurs[q]; n = Math.min(n, j.pvMax - j.pv); if (n > 0) { j.pv += n; effet(e, 'soin', { p: q, n, ...etatDe(j) }); } }
+  function proteger(e, p, q, n) { const j = e.joueurs[q]; n += e.joueurs[p].acier; j.bouclier += n; effet(e, 'bouclier', { p: q, n, ...etatDe(j) }); } // l'Acier de celui qui joue la carte
   function mort(e, x) {
     effet(e, 'mort', { sur: x.uid }); x.intention = null; x.feu = 0;
+    if (x.type !== 'tentacule') e.joueurs.forEach((j, q) => { if (vivant(j)) soigner(e, q, REGLES.soinMort); });
     if (x.tient != null) { const j = e.joueurs[x.tient]; if (vivant(j)) { j.mana++; j.fini = false; effet(e, 'libere', { p: x.tient }); } x.tient = null; }
     if (x.or) { const v = x.pille; e.joueurs[v].or += x.or; effet(e, 'orRendu', { p: v, n: x.or }); x.or = 0; }
     if (x.vole) { const v = x.vole; x.vole = null; e.joueurs[v.p].defausse.push(v.carte); effet(e, 'rendue', { p: v.p, carte: v.carte.id }); }
@@ -1747,7 +1776,7 @@ const Aventure = (() => {
     for (const j of e.joueurs) {
       j.coule = !vivant(j); if (j.coule) j.pv = REGLES.retourPV;
       j.main = []; j.pioche = []; j.defausse = []; j.bouclier = 0;
-      j.offre = melanger(Object.keys(CARTES).filter(k => !BASE.includes(k)), rng).slice(0, 3); j.choix = null;
+      j.offre = melanger(Object.keys(CARTES).filter(k => !BASE.includes(k) && (!CARTES[k].rare || rng() < REGLES.rare)), rng).slice(0, 3); j.choix = j.renfort = null;
     }
     return true;
   }
@@ -1760,9 +1789,13 @@ const Aventure = (() => {
     abordage: (e, p, x) => frapper(e, p, x, 11),
     reperage: (e, p, x) => { x.repere += 2; effet(e, 'repere', { sur: x.uid }); },
     filet: (e, p, x) => { x.filet += 4; effet(e, 'filet', { sur: x.uid }); },
-    blindage: (e, p, j, q) => { j.bouclier += 4; effet(e, 'bouclier', { p: q, n: 4, ...etatDe(j) }); },
-    reparation: (e, p, j, q) => { const n = Math.min(4, j.pvMax - j.pv); j.pv += n; effet(e, 'soin', { p: q, n, ...etatDe(j) }); },
-    appat: (e, p) => { const j = e.joueurs[p]; j.bouclier += 6; effet(e, 'bouclier', { p, n: 6, ...etatDe(j) }); for (const x of e.ennemis) if (vivant(x) && [0, 1].includes(x.intention.qui)) x.intention.qui = p; effet(e, 'appat', { p }); },
+    blindage: (e, p, j, q) => proteger(e, p, q, 4),
+    plaque: (e, p, j, q) => { proteger(e, p, q, 2); proteger(e, p, q, 2); },
+    mitraille: (e, p, x) => { for (let i = 0; i < 4; i++) frapper(e, p, x, 1); },
+    salve: (e, p, x) => frapper(e, p, x, 12),
+    carenage: e => e.joueurs.forEach((j, q) => { if (vivant(j)) soigner(e, q, 5); }),
+    reparation: (e, p, j, q) => soigner(e, q, 4),
+    appat: (e, p) => { proteger(e, p, p, 6); for (const x of e.ennemis) if (vivant(x) && [0, 1].includes(x.intention.qui)) x.intention.qui = p; effet(e, 'appat', { p }); },
     rhum: e => e.joueurs.forEach((j, q) => { if (vivant(j)) { j.mana++; j.fini = false; effet(e, 'mana', { p: q }); } }),
     tournee: (e, p, x, q, rng) => e.joueurs.forEach((j, q) => { if (vivant(j)) { const l = j.main.length; piocher(e, j, 1, rng); if (j.main.length > l) { j.fini = false; effet(e, 'pioche', { p: q }); } } }),
   };
@@ -1798,6 +1831,7 @@ const Aventure = (() => {
     if (!victoire(e, rng)) debutTour(e, rng);
   }
 
+  const suite = (e, rng) => { if (e.joueurs.every(k => k.choix && k.renfort)) lancerCombat(e, rng); };
   function jouer(e, p, act, rng = Math.random, impose) { // impose : groupe d'ennemis choisi, pour les essais
     const j = e.joueurs[p]; if (!j || !act || typeof act !== 'object') refus('Action inconnue.');
     if (act.type === 'capitaine') {
@@ -1828,13 +1862,17 @@ const Aventure = (() => {
     } else if (act.type === 'recompense') {
       if (e.phase !== 'recompense' || j.choix) refus('Ta récompense est déjà choisie.');
       const autre = e.joueurs[1 - p];
-      if (act.quoi === 'don' && autre.coule && !j.coule) autre.pv = autre.pvMax; // il se prive de sa récompense pour l'équipier coulé
-      else if (act.quoi === 'pv') j.pv = Math.min(j.pvMax, j.pv + gains(e.combat).pv);
+      if (act.quoi === 'don' && autre.coule && !j.coule) { autre.pv = autre.pvMax; j.renfort = 'aucun'; } // il se prive de tout pour l'équipier coulé
       else if (act.quoi === 'or') j.or += gains(e.combat).or;
       else if (act.quoi === 'carte' && j.offre.includes(act.id)) j.paquet.push({ uid: e.uid++, id: act.id });
       else refus('Cette récompense n\'est pas proposée.');
       j.choix = act.quoi;
-      if (e.joueurs.every(k => k.choix)) lancerCombat(e, rng);
+      suite(e, rng);
+    } else if (act.type === 'renfort') {
+      if (e.phase !== 'recompense' || !j.choix || j.renfort) refus('Ce n\'est pas le moment de choisir un renfort.');
+      if (typeof act.id !== 'string' || !gains(e.combat).renforts.includes(act.id)) refus('Ce renfort n\'est pas proposé.');
+      if (act.id === 'coque') { j.pvMax += 2; j.pv = Math.min(j.pvMax, j.pv + 2); } else j[act.id]++;
+      j.renfort = act.id; suite(e, rng);
     } else if (act.type === 'recommencer') {
       if (e.phase !== 'fin') refus('La partie n\'est pas finie.');
       const n = nouveau(e.joueurs.map(k => k.nom)); n.fxId = e.fxId; n.uid = e.uid; Object.assign(e, n);
@@ -1848,7 +1886,7 @@ const Aventure = (() => {
   }
   // Pas de secret entre équipiers ; seul l'ordre de la pioche reste caché.
   function vue(e, p) {
-    return JSON.parse(JSON.stringify({ p, phase: e.phase, combat: e.combat, tour: e.tour, actif: e.phase === 'combat' ? e.actif : null, fx: e.fx, fxId: e.fxId,
+    return JSON.parse(JSON.stringify({ p, phase: e.phase, combat: e.combat, tour: e.tour, actif: e.phase === 'combat' ? e.actif : null, premier: e.premier, fx: e.fx, fxId: e.fxId,
       ennemis: e.ennemis.map(x => ({ ...x, coups: undefined, derniere: undefined, protege: protege(e, x), intention: montrer(x) })),
       joueurs: e.joueurs.map(j => ({ ...j, pioche: j.pioche.length, defausse: j.defausse.length + j.jouees.length, jouees: undefined, retirees: j.retirees.length })) }));
   }
@@ -1856,7 +1894,7 @@ const Aventure = (() => {
   const menace = (v, p) => v.ennemis.reduce((s, x) => s + (x.pv > 0 && x.intention && x.intention.t === 'attaque' && (x.intention.qui === p || x.intention.qui === 'tous') ? x.intention.n : 0), 0);
   // Une attaque cachée par l'encre peut toucher ce joueur
   const doute = (v, p) => v.ennemis.some(x => x.pv > 0 && x.intention && x.intention.cache && (x.intention.qui == null || x.intention.qui === p || x.intention.qui === 'tous'));
-  return { REGLES, BOSS, estBoss, gains, doute, GROUPES, ELITES, CARTES, BASE, CAPITAINES, NATIONS, ENNEMIS, nouveau, jouer, vue, menace, nomPropre };
+  return { RENFORTS, texte, jouable, REGLES, BOSS, estBoss, gains, doute, GROUPES, ELITES, CARTES, BASE, CAPITAINES, NATIONS, ENNEMIS, nouveau, jouer, vue, menace, nomPropre };
 })();
 if (typeof module !== 'undefined') module.exports = Aventure;
 
@@ -1867,7 +1905,7 @@ const Equipier = (() => {
   function choisir(v, rng = Math.random) {
     const A = typeof Aventure !== 'undefined' ? Aventure : null, p = v.p, moi = v.joueurs[p], C = A.CARTES;
     if (v.phase === 'capitaine') return moi.capitaine ? null : { type: 'capitaine', nation: v.joueurs[1 - p].nation === 'fr' ? 'be' : 'fr', id: Object.keys(A.CAPITAINES)[Math.floor(rng() * 5)] };
-    if (v.phase === 'recompense') return moi.choix ? null : v.joueurs[1 - p].coule && !moi.coule && moi.pv > 8 ? { type: 'recompense', quoi: 'don' } : moi.pv <= 8 ? { type: 'recompense', quoi: 'pv' } : { type: 'recompense', quoi: 'carte', id: moi.offre[0] };
+    if (v.phase === 'recompense') return moi.choix ? moi.renfort ? null : { type: 'renfort', id: A.estBoss(v.combat) ? 'ecrou' : moi.pv <= 10 ? 'coque' : rng() < .6 ? 'poudre' : 'acier' } : v.joueurs[1 - p].coule && !moi.coule && moi.pv > 8 ? { type: 'recompense', quoi: 'don' } : { type: 'recompense', quoi: 'carte', id: moi.offre[0] };
     if (v.phase !== 'combat' || moi.pv <= 0 || moi.fini || v.actif != null && v.actif !== p) return null;
     const debout = v.ennemis.filter(x => x.pv > 0), vifs = debout.filter(x => !x.protege), jouables = moi.main.filter(k => C[k.id].cout <= moi.mana), a = id => jouables.find(k => k.id === id);
     const carte = (id, cible) => ({ type: 'carte', uid: a(id).uid, cible });
@@ -1876,19 +1914,22 @@ const Equipier = (() => {
     if (a('rhum')) return carte('rhum');
     if (a('tournee')) return carte('tournee');
     // couler un ennemi vaut mieux que se protéger
-    for (const [id, n, b = 0] of [['canon', 4], ['double', 6, 2], ['rouge', 3], ['abordage', 11]]) if (a(id)) { const x = vifs.find(y => reste(y) <= n + y.repere + (b ? y.repere : 0)); if (x) return carte(id, x.uid); }
+    for (const [id, n, k] of [['canon', 4, 1], ['mitraille', 1, 4], ['double', 3, 2], ['rouge', 3, 1], ['abordage', 11, 1], ['salve', 12, 1]]) if (a(id)) { const x = vifs.find(y => reste(y) <= (n + y.repere + moi.poudre) * k); if (x) return carte(id, x.uid); }
     const danger = [p, 1 - p].filter(q => trou(q) > 0).sort((x, y) => (v.joueurs[x].pv - trou(x)) - (v.joueurs[y].pv - trou(y)))[0];
     if (danger != null) {
       if (a('appat') && trou(1 - p) > 0 && moi.pv > 8) return carte('appat');
       const force = x => x.intention.n == null ? 8 : x.intention.n, gros = debout.filter(x => x.intention.t === 'attaque' && force(x) >= 4).sort((x, y) => force(y) - force(x))[0];
       if (a('filet') && gros) return carte('filet', gros.uid);
+      if (a('plaque') && trou(danger) >= 3 && moi.acier) return carte('plaque', danger);
       if (a('blindage') && trou(danger) >= 3) return carte('blindage', danger);
     }
     const blesse = [0, 1].filter(q => v.joueurs[q].pv > 0 && v.joueurs[q].pv <= v.joueurs[q].pvMax - 4).sort((x, y) => v.joueurs[x].pv - v.joueurs[y].pv)[0];
     if (a('reparation') && blesse != null) return carte('reparation', blesse);
+    if (a('carenage') && v.joueurs.reduce((s, j) => s + (j.pv > 0 ? Math.min(5, j.pvMax - j.pv) : 0), 0) >= 7) return carte('carenage');
     if (a('reperage') && moi.mana >= 2 && !faible.repere) return carte('reperage', faible.uid);
     if (a('bordee') && vifs.length > 1) return carte('bordee');
-    for (const id of ['abordage', 'double', 'rouge', 'canon', 'bordee']) if (a(id)) return carte(id, faible.uid);
+    for (const id of ['salve', 'abordage', ...(moi.poudre ? ['mitraille'] : []), 'double', 'mitraille', 'rouge', 'canon', 'bordee']) if (a(id)) return carte(id, faible.uid);
+    if (a('plaque') && danger != null) return carte('plaque', danger);
     if (a('blindage') && danger != null) return carte('blindage', danger);
     return { type: 'fini', oui: true, tour: v.tour };
   }
@@ -1918,7 +1959,22 @@ const Scene = (() => {
   const butin = () => svg(32, 44, T('M2 2H30V42H2z', R, 3) + `<path d="M8 8H24V36H8z" fill="none" stroke="${W}" stroke-width="3"/>`);
   // Un écrou = 1 mana. plein : disponible ; vide : dépensé ; pris : retenu par une tentacule
   const ecrou = (e = 'plein') => { const [c, l, t] = { plein: ['#f0b030', '#ffe890', '#a86810'], vide: ['#3c5078', '#50689a', '#283858'], pris: ['#803878', '#b868b0', '#582058'] }[e]; return `<svg class="ecrou" viewBox="0 0 16 16" aria-hidden="true"><path fill="#181c28" d="M4 0H12V1H13V3H14V5H15V7H16V9H15V11H14V13H13V15H12V16H4V15H3V13H2V11H1V9H0V7H1V5H2V3H3V1H4z"/><path fill="${c}" d="M4 1H12V3H13V5H14V7H15V9H14V11H13V13H12V15H4V13H3V11H2V9H1V7H2V5H3V3H4z"/><path fill="${l}" d="M4 1H12V2H5V4H4V6H3V8H2V7H1V7H2V5H3V3H4z"/><path fill="${t}" d="M14 9H14V11H13V13H12V15H4V14H11V12H12V10H13V8H14z"/><path fill="#181c28" d="M6 5H10V6H11V10H10V11H6V10H5V6H6z"/></svg>`; };
-  return { ecrou, butin, picto: k => PICTOS[k]() };
+  // Emblèmes des cartes propres à la campagne, au format des pavillons du duel
+  const croix = (x, y, c) => `<path fill="${c}" d="M${x + 6} ${y}h6v6h6v6h-6v6h-6v-6h-6v-6h6z"/>`, fond = c => `<path fill="${c}" d="M0 0H60V48H0z"/>`;
+  const EMBLEMES = {
+    PLAQUE: () => fond('#1d4e9e') + `<path fill="${W}" d="M9 12H27V30L18 38L9 30zM33 12H51V30L42 38L33 30z"/>`,
+    MITRAILLE: () => fond(R) + [[12, 9], [36, 9], [12, 27], [36, 27]].map(([x, y]) => `<path fill="${W}" d="M${x} ${y + 3}h3v-3h6v3h3v6h-3v3h-6v-3h-3z"/>`).join(''),
+    SALVE: () => fond(N) + '<path fill="#f7c331" d="M30 3L36 15L51 9L45 21L57 27L43 31L46 44L31 36L18 45L18 32L3 27L16 20L9 8L24 15z"/>' + `<path fill="${R}" d="M24 18H36V30H24z"/>`,
+    CARENAGE: () => fond(W) + croix(8, 15, '#3f9a5f') + croix(34, 15, '#3f9a5f'),
+  };
+  const embleme = l => EMBLEMES[l] && `<svg class="pavillon" viewBox="0 0 60 48" preserveAspectRatio="none" aria-hidden="true">${EMBLEMES[l]()}</svg>`;
+  const RENFORTS = {
+    poudre: () => `<path fill="#8a5a2c" stroke="${N}" stroke-width="3" d="M12 10H36L40 18V34L36 43H12L8 34V18z"/><path fill="${N}" d="M8 17H40V20H8zM8 32H40V35H8z"/><path fill="${R}" d="M20 21H28V31H20z"/><path fill="#f7c331" d="M28 2H36V6H32V10H28z"/>`,
+    acier: () => `<path fill="#a9b8c8" stroke="${N}" stroke-width="3" d="M8 7H40V26L24 43L8 26z"/><path fill="#dfe9f2" d="M12 11H24V36L12 24z"/><path fill="${N}" d="M12 11h3v3h-3zM33 11h3v3h-3z"/>`,
+    coque: () => `<path fill="${N}" d="M10 4H20V8H28V4H38V8H42V12H46V24H42V28H38V32H34V36H30V40H26V44H22V40H18V36H14V32H10V28H6V24H2V12H6V8H10z"/><path fill="#48c870" d="M10 8H20V12H28V8H38V12H42V24H38V28H34V32H30V36H26V40H22V36H18V32H14V28H10V24H6V12H10z"/><path fill="#c8ffd8" d="M10 12H18V16H14V22H10z"/>`,
+  };
+  const renfort = k => k === 'ecrou' ? ecrou('plein') : `<svg class="renfort" viewBox="0 0 48 48" aria-hidden="true">${RENFORTS[k]()}</svg>`;
+  return { embleme, renfort, ecrou, butin, picto: k => PICTOS[k]() };
 })();
 
 </script>
@@ -1935,6 +1991,7 @@ const Pixels = (() => {
   const S = Images.campagne || {}; // sprites préparés par outils/sprite.py : 4 images côte à côte
   const taille = n => [S[n].w / 4, S[n].h];
   const bande = n => { const [w, h] = taille(n); return `<i class="sprite" style="--w:${w};--l:${h};background-image:url(${S[n].src})"></i>`; };
+  const vignette = n => { const [w, h] = taille(n), k = 26 / h; return `<i class="vignette" style="width:${Math.round(w * k)}px;height:26px;background-image:url(${S[n].src})"></i>`; };
   const sprite = (n, butin) => bande(n) + (butin ? `<span class="butin">${petit(Scene.butin(), 12, 16)}</span>` : '');
 
   // Un dessin SVG réduit en vrais pixels : dans chaque case, la couleur la plus fréquente.
@@ -2013,7 +2070,7 @@ const Pixels = (() => {
   }
   // Image de l'encart, sur la page d'accueil du duel (un pixel dessiné = un pixel de page)
   const affiche = () => `<span class="affiche" style="background-image:url(${S.decor.src});image-rendering:pixelated">${bande('cuirasse')}${bande('vedetteRouge')}</span>`;
-  return { sprite, taille, petit, preparer, mer, animer, affiche, surImage, viser };
+  return { sprite, vignette, taille, petit, preparer, mer, animer, affiche, surImage, viser };
 })();
 
 </script>
@@ -2032,8 +2089,8 @@ const Campagne = (() => {
   let choisi = null, dernierFx = 0, bascule = false, file = Promise.resolve(), monte = null, erreur = '', chrono = null, nation = 'fr', partie = 0;
 
   // Pavillons et logos du duel, redessinés en gros pixels
-  const drap = l => Pixels.petit(D.pavillon(l), 20, 16, 'pavillon'), tete = (n, id, t) => Pixels.petit(D.logo(n, id), t, t, 'logo'), petitDrapeau = n => Pixels.petit(D.drapeau(n), 15, 12, 'pavillon');
-  const dessins = () => Pixels.preparer([...Object.values(C).map(k => [D.pavillon(k.drapeau), 20, 16]), ...['fr', 'be'].flatMap(n => [[D.drapeau(n), 15, 12], ...Object.keys(A.CAPITAINES).flatMap(id => [20, 40].map(t => [D.logo(n, id), t, t]))]), [Scene.butin(), 12, 16], ...['plein', 'vide', 'pris'].map(e => [Scene.ecrou(e), 16, 16])]);
+  const pavillon = l => Scene.embleme(l) || D.pavillon(l), drap = l => Pixels.petit(pavillon(l), 20, 16, 'pavillon'), renfort = k => Pixels.petit(Scene.renfort(k), 16, 16, 'renfort'), tete = (n, id, t) => Pixels.petit(D.logo(n, id), t, t, 'logo'), petitDrapeau = n => Pixels.petit(D.drapeau(n), 15, 12, 'pavillon');
+  const dessins = () => Pixels.preparer([...Object.values(C).map(k => [pavillon(k.drapeau), 20, 16]), ...Object.keys(A.RENFORTS).map(k => [Scene.renfort(k), 16, 16]), ...['fr', 'be'].flatMap(n => [[D.drapeau(n), 15, 12], ...Object.keys(A.CAPITAINES).flatMap(id => [20, 40].map(t => [D.logo(n, id), t, t]))]), [Scene.butin(), 12, 16], ...['plein', 'vide', 'pris'].map(e => [Scene.ecrou(e), 16, 16])]);
   const ecrou = e => Pixels.petit(Scene.ecrou(e), 16, 16, 'ecrou');
 
   // ---------- Son ----------
@@ -2169,7 +2226,7 @@ const Campagne = (() => {
     const m = moi();
     monter('choix', m.capitaine ? `<div class="choisi-grand">${logo(m, 40)}<p>${esc(A.NATIONS[m.nation].noms[m.capitaine])} prend la barre.<br>${esc(lui().nom)} choisit encore.</p></div>`
       : `<header><h1>Choisis ton capitaine</h1><div class="nations">${Object.keys(A.NATIONS).map(k => `<button data-nation="${k}" aria-pressed="${k === nation}">${petitDrapeau(k)}${A.NATIONS[k].nom}</button>`).join('')}</div><p>${lui().capitaine ? `${esc(lui().nom)} a pris le métier de ${esc(A.CAPITAINES[lui().capitaine].titre)}.` : 'Parlez-en ensemble : les métiers se complètent.'}</p></header>
-      <div class="capitaines">${Object.entries(A.CAPITAINES).map(([id, k]) => `<button class="capitaine" data-cap="${id}">${tete(nation, id, 40)}<strong>${esc(A.NATIONS[nation].noms[id])}</strong><span class="metier">${k.titre}</span><span>${k.desc}</span><span class="dotes">${compte(k.cartes).map(([q, n]) => `<span class="dote">${drap(C[q].drapeau)}<span><b>${C[q].nom}${n > 1 ? ' × ' + n : ''}</b><br>${C[q].desc}</span></span>`).join('')}</span></button>`).join('')}</div>`);
+      <div class="capitaines">${Object.entries(A.CAPITAINES).map(([id, k]) => `<button class="capitaine" data-cap="${id}">${tete(nation, id, 40)}<strong>${esc(A.NATIONS[nation].noms[id])}</strong><span class="metier">${k.titre}</span><span>${k.desc}</span><span class="dotes">${compte(k.cartes).map(([q, n]) => `<span class="dote">${drap(C[q].drapeau)}<span><b>${C[q].nom}${n > 1 ? ' × ' + n : ''}</b><br>${A.texte(q)}</span></span>`).join('')}</span></button>`).join('')}</div>`);
     $$('[data-nation]').forEach(b => { b.onclick = () => { nation = b.dataset.nation; ecranCapitaine(); $(`[data-nation=${nation}]`).focus(); }; });
     $$('[data-cap]').forEach(b => { b.onclick = () => agir({ type: 'capitaine', nation, id: b.dataset.cap }); });
   }
@@ -2185,9 +2242,9 @@ const Campagne = (() => {
     monter('combat', `<div class="scene ${contreBoss() ? 'tempete' : ''}">${decor()}
       ${v.ennemis.map((x, i) => `${figure(x.type, place(i).x, place(i).y, place(i).z, allure(x, i), 'f-' + x.uid)}<button class="cible ${x.type === 'kraken' ? 'dessous' : ''}" data-ennemi="${x.uid}" style="${zone(x.type, place(i))}"></button>`).join('')}
       ${v.joueurs.map((j, q) => `${figure(NAVIRES[q], PONTS[q].x, PONTS[q].y, PONTS[q].z, 'joueur', 'j-' + q)}${contreBoss() ? figure('tentacule', PONTS[q].x + 5, PONTS[q].y - 1, PONTS[q].z, 'prise', 'prise-' + q) : ''}<button class="quai-joueur ${q === v.p ? 'moi' : ''}" data-ami="${q}" style="${zone(NAVIRES[q], PONTS[q])}"><span class="pret" data-pret="${q}" hidden>${Scene.picto('pret')}Prêt</span></button><button class="plaque ${q === v.p ? 'moi' : ''}" data-ami="${q}" style="--x:${PONTS[q].x - 2}%;--y:${PONTS[q].y}%"></button>`).join('')}
-      <div class="entete"><div><h1></h1></div><p id="etat-or"></p><nav><button data-c-regles>Règles</button><button id="son" aria-pressed="${!muet}">Son ${muet ? 'coupé' : 'actif'}</button><button id="quitter">Quitter</button></nav></div><p id="bandeau" hidden></p><canvas class="visees" aria-hidden="true"></canvas><div id="dessus"></div></div>
+      <div class="entete"><div class="titre"><h1></h1><ol class="ordre" aria-label="Ordre du tour"></ol></div><p id="etat-or"></p><nav><button data-c-regles>Règles</button><button id="son" aria-pressed="${!muet}">Son ${muet ? 'coupé' : 'actif'}</button><button id="quitter">Quitter</button></nav></div><p id="bandeau" hidden></p><canvas class="visees" aria-hidden="true"></canvas><div id="dessus"></div></div>
       <div class="bas"><div class="reserve"></div><div class="centre"><p id="consigne" role="status"></p><div class="main"></div></div><div class="cote"></div></div>`);
-    monte = v.combat; vues = new Set(); if (contreBoss() && v.tour === 1) { son('mort'); annoncer('Le Kraken surgit !'); }
+    monte = v.combat; vues = new Set(); if (v.tour === 1) { const n = partie, p = v.actif; if (contreBoss()) { son('mort'); annoncer('Le Kraken surgit !').then(() => attendre(300)).then(() => n === partie && annoncer(debutDe(p), true)); } else annoncer(debutDe(p), true); }
     $('#son').onclick = e => { muet = !muet; pref('navboom-muet', muet ? '1' : '0'); e.target.textContent = `Son ${muet ? 'coupé' : 'actif'}`; e.target.setAttribute('aria-pressed', !muet); };
     $('#quitter').onclick = () => $('#depart').showModal();
     $$('[data-ennemi]').forEach(b => { const u = +b.dataset.ennemi; b.onclick = () => viser('ennemi', u); b.onmouseenter = () => { survole = u; visees(); }; b.onmouseleave = () => { survole = null; visees(); }; }); survole = null; Pixels.surImage(visees);
@@ -2196,25 +2253,37 @@ const Campagne = (() => {
   let vues = new Set(), survole = null;
   const carteChoisie = () => v && v.phase === 'combat' ? moi().main.find(k => k.uid === choisi) : null;
   function viser(genre, cible) { const k = carteChoisie(); if (k && C[k.id].cible === genre) agir({ type: 'carte', uid: k.uid, cible }); }
+  const debutDe = p => p == null ? 'À vous de jouer' : v.joueurs[1 - v.p].pv <= 0 ? 'À toi de jouer' : p === v.p ? 'Tu joues en premier' : lui().pv > 0 && moi().pv <= 0 ? `Au tour de ${lui().nom}` : `${lui().nom} commence`;
   const attend = () => v.actif != null && v.actif !== v.p; // tour par tour : l'autre est en train de jouer
   function toucherCarte(uid) {
     if (!bascule && attend()) return message(`C'est au tour de ${lui().nom}. Tu peux déjà lire tes cartes.`, true);
     if (bascule || moi().fini) return moi().fini && !bascule ? message('Tu as fini ton tour. Clique sur « Reprendre mon tour » pour rejouer.', true) : 0;
     const k = moi().main.find(c => c.uid === uid); if (!k) return;
     if (C[k.id].cout > moi().mana) return message('Pas assez de mana pour cette carte.', true);
-    if (!C[k.id].cible) return agir({ type: 'carte', uid });
+    if (!C[k.id].cible && !(avis(k.id) && choisi !== uid)) return agir({ type: 'carte', uid });
     choisi = choisi === uid ? null : uid; erreur = ''; rendreBas();
   }
   function finir() { if (v && v.phase === 'combat' && !bascule && moi().pv > 0 && !attend()) agir({ type: 'fini', oui: v.actif != null || !moi().fini, tour: v.tour }); }
 
-  const face = id => `<span class="prix" aria-label="${C[id].cout} mana">${C[id].cout ? ecrou('plein').repeat(C[id].cout) : `<span class="zero">${ecrou('vide')}<b>0</b></span>`}</span><span class="face">${drap(C[id].drapeau)}<b>${esc(C[id].nom)}</b><small>${esc(C[id].desc)}</small></span>`;
+  // Texte d'une carte, avec les renforts du joueur mis en valeur
+  const texte = (id, j) => { const t = A.texte(id, j); return j && t !== A.texte(id) ? `<small class="plus">${esc(t)}</small>` : `<small>${esc(t)}</small>`; };
+  // Une carte d'aide jouée quand l'équipier a déjà fini : ce qu'il en fera
+  function avis(id) {
+    const l = lui(); if (v.actif !== v.p || !l.passe || l.pv <= 0) return '';
+    if (id === 'reperage') return `${l.nom} a déjà joué : seuls tes tirs en profitent.`;
+    if (id === 'rhum') return A.jouable({ main: l.main, mana: l.mana + 1 }) ? '' : `${l.nom} a déjà joué et n'a plus de carte à jouer : son mana serait perdu.`;
+    if (id === 'tournee') return l.mana > 0 || l.main.some(k => C[k.id].cout === 0) ? '' : `${l.nom} a déjà joué et n'a plus de mana : sa carte ne servira que si elle est gratuite.`;
+    return '';
+  }
+  const face = (id, j) => `<span class="prix" aria-label="${C[id].cout} mana">${C[id].cout ? ecrou('plein').repeat(C[id].cout) : `<span class="zero">${ecrou('vide')}<b>0</b></span>`}</span><span class="face">${drap(C[id].drapeau)}<b>${esc(C[id].nom)}</b>${texte(id, j)}${C[id].unique ? `<span class="consume" title="Une fois jouée, elle disparaît jusqu'à la fin du combat">${Scene.picto('feu')}Se consume</span>` : ''}</span>`;
   function rendre() {
     if (!v) return;
     document.title = v.phase === 'combat' && moi().pv > 0 && !moi().fini && !attend() ? 'À toi de jouer ! Navboom' : 'Navboom, campagne';
     if (v.phase === 'capitaine') { ecranCapitaine(); return; }
     if (monte !== v.combat) monterCombat();
     $('.entete h1').textContent = `${contreBoss() ? 'Le Kraken' : `Combat ${v.combat}`}, tour ${v.tour}`;
-    $('#etat-or').textContent = moi().or ? `${moi().or} pièces d'or` : '';
+    peindreOrdre(); $('.titre').hidden = v.phase !== 'combat';
+    $('#etat-or').textContent = moi().or && v.phase !== 'combat' ? `${moi().or} pièces d'or` : '';
     v.ennemis.forEach(x => { const f = $('#f-' + x.uid), b = !!x.vole; f.classList.toggle('mort', x.pv <= 0); f.classList.toggle('rage', x.rage); if (f.dataset.b !== String(b)) { f.dataset.b = b; f.firstElementChild.innerHTML = Pixels.sprite(x.type, b); } peindreEnnemi(x); });
     v.joueurs.forEach((j, q) => { $('#j-' + q).classList.toggle('mort', j.pv <= 0); serrer(q, tenu(q)); });
     rendreBas(); rendreDessus(); bandeau();
@@ -2229,14 +2298,22 @@ const Campagne = (() => {
       <span class="barre" style="--p:${x.pv / x.pvMax * 100}%"><i></i><span>${x.pv} / ${x.pvMax}</span></span>`;
     b.setAttribute('aria-label', `${x.nom}, ${x.pv} points de vie${x.bouclier ? `, bouclier ${x.bouclier}` : ''}${i ? `. Prépare : ${i.nom}${chiffree ? ' ' + (i.n == null ? 'dégâts cachés' : i.n) : ''}${vers ? ' contre ' + vers : ''}` : ''}`);
   }
+  // Qui joue dans quel ordre ce tour-ci. ennemis : c'est à eux.
+  function peindreOrdre(ennemis = false) {
+    const o = $('.ordre'); if (!o) return; if (v.premier == null) { o.hidden = true; return; }
+    const pas = [v.premier, 1 - v.premier].filter(q => v.joueurs[q].pv > 0).map(q => ({ nom: q === v.p ? 'Toi' : v.joueurs[q].nom, dessin: Pixels.vignette(NAVIRES[q]), etat: ennemis ? 'fait' : v.actif === q ? 'actif' : v.joueurs[q].passe ? 'fait' : '' }));
+    pas.push({ nom: 'Ennemis', dessin: Pixels.vignette(contreBoss() ? 'tentacule' : 'barque'), etat: ennemis ? 'actif' : '' });
+    o.innerHTML = pas.map(x => `<li class="${x.etat}" ${x.etat === 'actif' ? 'aria-current="step"' : ''}>${x.dessin}<span>${esc(x.nom)}</span></li>`).join('');
+  }
   function peindrePlaque(q, j) {
     const b = $(`.plaque[data-ami="${q}"]`); if (!b) return;
     const m = v.phase === 'combat' && !bascule ? A.menace(v, q) : 0, trou = Math.max(0, m - j.bouclier), flou = v.phase === 'combat' && !bascule && A.doute(v, q), autre = q !== v.p;
     b.classList.toggle('coule', j.pv <= 0); b.classList.toggle('bas-pv', j.pv <= j.pvMax * .25); b.classList.toggle('mi-pv', j.pv > j.pvMax * .25 && j.pv <= j.pvMax * .5);
-    const perte = Math.min(trou, j.pv), pret = v.phase === 'combat' && !bascule && j.fini && j.pv > 0, signe = $(`.pret[data-pret="${q}"]`); joue = v.phase === 'combat' && !bascule && v.actif === q; if (signe) { signe.hidden = !pret && !joue; signe.classList.toggle('joue', joue); signe.innerHTML = joue ? Scene.picto('joue') + (autre ? 'Joue' : 'À toi') : Scene.picto('pret') + (v.actif != null ? 'Fini' : 'Prêt'); }
-    b.innerHTML = `<span class="ligne1">${logo(j)}<b>${autre ? esc(j.nom) : 'Toi'}</b>${tenu(q) ? '<span class="pastille tenu" title="Une tentacule tient ce navire : 1 mana de moins par tour">−1 mana</span>' : ''}<span class="pastille ${j.bouclier ? '' : 'nul'}" title="Bouclier">${Scene.picto('protege')}${j.bouclier}</span></span>
+    const vise = v.ennemis.find(x => x.pv > 0 && x.intention && x.intention.qui === q && ['attrape', 'vole', 'pille'].includes(x.intention.t)), ruse = vise && { attrape: 'Va être attrapé', vole: 'Va perdre une carte', pille: 'Va perdre de l\'or' }[vise.intention.t]; // visé sans dégâts
+    const perte = Math.min(trou, j.pv), pret = v.phase === 'combat' && !bascule && j.fini && j.pv > 0, signe = $(`.pret[data-pret="${q}"]`); joue = v.phase === 'combat' && !bascule && v.actif === q; if (signe) { const attente = v.actif != null && !joue && !bascule && v.phase === 'combat' && j.pv > 0 && !j.passe; signe.hidden = !pret && !joue && !attente; signe.classList.toggle('apres', attente); signe.classList.toggle('joue', joue); signe.innerHTML = joue ? Scene.picto('joue') + (autre ? 'Joue maintenant' : 'À toi de jouer') : attente ? (autre ? 'Joue après toi' : 'Tu joues après') : Scene.picto('pret') + (v.actif == null ? 'Prêt' : autre ? 'A fini' : 'Tu as fini'); }
+    b.innerHTML = `${j.poudre || j.acier ? `<span class="renforts">${['poudre', 'acier'].filter(k => j[k]).map(k => `<span title="${A.RENFORTS[k].nom} : +${j[k]}">${renfort(k)}+${j[k]}</span>`).join('')}</span>` : ''}<span class="ligne1">${logo(j)}<b>${autre ? esc(j.nom) : 'Toi'}</b>${tenu(q) ? '<span class="pastille tenu" title="Une tentacule tient ce navire : 1 mana de moins par tour">−1 mana</span>' : ''}<span class="pastille ${j.bouclier ? '' : 'nul'}" title="Bouclier">${Scene.picto('protege')}${j.bouclier}</span></span>
       <span class="barre" style="--p:${j.pv / j.pvMax * 100}%;--q:${perte / j.pvMax * 100}%"><i></i>${perte ? '<em></em>' : ''}<span>${j.pv} / ${j.pvMax} PV</span></span>
-      <span class="ligne3">${j.pv <= 0 ? 'Navire coulé' : v.phase !== 'combat' || bascule ? '' : flou ? `<span class="menace">${trou ? `Va perdre ${trou} PV ou plus` : 'Danger dans l\'encre'}</span>` : trou ? `<span class="menace">Va perdre ${trou} PV</span>` : `<span class="sauf">${m ? 'Tout est bloqué' : 'Pas visé'}</span>`}${autre && !bascule && v.phase === 'combat' && j.pv > 0 && !j.fini ? `<span class="minis" title="Sa main : ${esc(j.main.map(k => C[k.id].nom).join(', '))}">${j.main.map(k => drap(C[k.id].drapeau)).join('')}</span>` : ''}</span>`;
+      <span class="ligne3">${j.pv <= 0 ? 'Navire coulé' : v.phase !== 'combat' || bascule ? '' : flou ? `<span class="menace">${trou ? `Va perdre ${trou} PV ou plus` : 'Danger dans l\'encre'}</span>` : trou ? `<span class="menace">Va perdre ${trou} PV</span>` : ruse ? `<span class="menace">${ruse}</span>` : `<span class="sauf">${m ? 'Tout est bloqué' : 'Pas visé'}</span>`}${autre && !bascule && v.phase === 'combat' && j.pv > 0 && !j.fini ? `<span class="minis" title="Sa main : ${esc(j.main.map(k => C[k.id].nom).join(', '))}">${j.main.map(k => drap(C[k.id].drapeau)).join('')}</span>` : ''}</span>`;
   }
   // De chaque ennemi vers le navire qu'il va attaquer
   function visees(t = 0) {
@@ -2258,15 +2335,16 @@ const Campagne = (() => {
     if (enJeu) v.ennemis.forEach(x => { if ($('#f-' + x.uid) && x.pv > 0) { const a = $(`[data-ennemi="${x.uid}"]`); if (a && !a.classList.contains('mort')) { const garde = pvVus.get(x.uid); peindreEnnemi(garde && enFile ? { ...x, ...garde } : x); } } });
     $$('[data-ennemi]').forEach(b => { const x = v.ennemis.find(y => y.uid === +b.dataset.ennemi), ok = !!k && C[k.id].cible === 'ennemi' && !(x && x.protege && k.id !== 'filet'); b.classList.toggle('vise', ok); b.tabIndex = ok ? 0 : -1; });
     $$('[data-ami]').forEach(b => { const ok = !!k && C[k.id].cible === 'ami' && v.joueurs[+b.dataset.ami].pv > 0; b.classList.toggle('vise', ok); b.tabIndex = ok ? 0 : -1; });
+    if (enJeu) peindreOrdre();
     $('.bas').classList.toggle('attend', enJeu && attend());
     const l = $('.main'), foyer = document.activeElement && document.activeElement.dataset.uid;
     if (!enJeu) l.innerHTML = v.phase === 'combat' ? '<p class="attente">Les ennemis jouent…</p>' : '';
     else if (m.pv <= 0) l.innerHTML = `<p class="attente">Ton navire a coulé.<br>${esc(lui().nom)} peut encore gagner : tu reviendras avec ${A.REGLES.retourPV} PV.</p>`;
-    else l.innerHTML = m.main.map((c, i) => { const neuve = !vues.has(c.uid + ':' + v.tour), ang = (i - (m.main.length - 1) / 2) * 1.6; return `<button class="carte ${c.uid === choisi ? 'choisi' : ''} ${neuve ? 'neuve' : ''}" data-uid="${c.uid}" aria-disabled="${attend() || m.fini || C[c.id].cout > m.mana}" style="transform:translateY(${Math.abs(ang) * 1.2}px) rotate(${ang}deg);animation-delay:${neuve ? i * 50 : 0}ms">${face(c.id)}</button>`; }).join('');
+    else l.innerHTML = m.main.map((c, i) => { const neuve = !vues.has(c.uid + ':' + v.tour), ang = (i - (m.main.length - 1) / 2) * 1.6; return `<button class="carte ${c.uid === choisi ? 'choisi' : ''} ${neuve ? 'neuve' : ''}" data-uid="${c.uid}" aria-disabled="${attend() || m.fini || C[c.id].cout > m.mana}" style="transform:translateY(${Math.abs(ang) * 1.2}px) rotate(${ang}deg);animation-delay:${neuve ? i * 50 : 0}ms">${face(c.id, m)}${avis(c.id) ? '<span class="tard">Il a déjà joué</span>' : ''}</button>`; }).join('');
     if (enJeu) m.main.forEach(c => vues.add(c.uid + ':' + v.tour));
     $$('.main .carte').forEach(b => { b.onclick = () => toucherCarte(+b.dataset.uid); if (b.dataset.uid === foyer) b.focus({ preventScroll: true }); });
-    const c = $('.cote'), pris = v.ennemis.filter(x => x.pv > 0 && x.tient === v.p).length, places = Math.max(m.mana + pris, A.REGLES.mana);
-    $('.reserve').innerHTML = enJeu && m.pv > 0 ? `<p class="ecrous" role="img" aria-label="${m.mana} mana">${Array.from({ length: places }, (_, i) => ecrou(i < m.mana ? 'plein' : i >= places - pris ? 'pris' : 'vide')).join('')}</p><p class="mana">${m.mana}<small>mana</small></p>${pris ? '<p class="retenu">Une tentacule en retient ' + pris + '</p>' : ''}` : '';
+    const c = $('.cote'), pris = v.ennemis.filter(x => x.pv > 0 && x.tient === v.p).length, places = Math.max(m.mana + pris, A.REGLES.mana + m.ecrou);
+    $('.reserve').innerHTML = enJeu && m.pv > 0 ? `<p class="ecrous" role="img" aria-label="${m.mana} mana">${Array.from({ length: places }, (_, i) => ecrou(i < m.mana ? 'plein' : i >= places - pris ? 'pris' : 'vide')).join('')}</p><p class="mana">${m.mana}<small>mana</small></p>${pris ? '<p class="retenu">Une tentacule en retient ' + pris + '</p>' : ''}${m.or ? `<p class="tas">${m.or} pièces d'or</p>` : ''}` : '';
     c.innerHTML = enJeu && m.pv > 0 ? `<button id="fini" ${attend() ? 'disabled' : ''} class="${m.fini || attend() ? 'calme' : 'fort'}">${attend() ? `Tour de ${esc(lui().nom)}` : m.fini ? 'Reprendre mon tour' : 'Fin du tour'}</button><p class="tas">Pioche ${m.pioche}, défausse ${m.defausse}</p>` : '';
     if ($('#fini')) $('#fini').onclick = finir;
     consigne(); visees();
@@ -2275,7 +2353,7 @@ const Campagne = (() => {
   function consigne() {
     const e = $('#consigne'); if (!e || erreur) return; e.classList.remove('rouge');
     const k = carteChoisie(), m = moi();
-    e.textContent = v.phase !== 'combat' || bascule || m.pv <= 0 ? '' : k ? `${C[k.id].nom} : ${C[k.id].cible === 'ennemi' ? 'clique sur un ennemi.' : 'clique sur ton navire ou sur l\'autre.'}`
+    e.textContent = v.phase !== 'combat' || bascule || m.pv <= 0 ? '' : k ? !C[k.id].cible ? `${avis(k.id)} Clique encore pour la jouer.` : `${avis(k.id) ? avis(k.id) + ' ' : ''}${C[k.id].nom} : ${C[k.id].cible === 'ennemi' ? 'clique sur un ennemi.' : 'clique sur ton navire ou sur l\'autre.'}`
       : attend() ? `C'est au tour de ${lui().nom}. ${m.passe ? 'Les ennemis attaquent ensuite.' : 'Tu joues juste après.'}` : v.actif != null ? (lui().pv > 0 && !lui().passe ? `À toi de jouer. ${lui().nom} joue après toi.` : 'À toi de jouer. Les ennemis attaquent ensuite.')
       : m.fini ? `Tu as fini. En attente de ${lui().nom}.` : lui().fini && lui().pv > 0 ? `${lui().nom} a fini son tour. Les ennemis attaquent dès que tu finis le tien.` : 'Vous jouez en même temps. Clique sur une carte.';
   }
@@ -2288,13 +2366,15 @@ const Campagne = (() => {
   function rendreDessus() {
     const d = $('#dessus'), m = moi(), g = A.gains(v.combat), boss = A.estBoss(v.combat), suivant = A.estBoss(v.combat + 1);
     if (v.phase === 'recompense') {
-      d.innerHTML = m.choix ? `<div class="voilet"><h2>Récompense prise</h2><p>${esc(lui().nom)} choisit encore. ${suivant ? 'Quelque chose remue sous l\'eau…' : 'Le combat suivant commence juste après.'}</p></div>`
-        : `<div class="voilet"><h2>${boss ? 'Le Kraken est vaincu !' : 'Victoire !'}</h2><p>${m.coule ? `Ton navire a coulé, il revient avec ${A.REGLES.retourPV} PV. ${lui().choix === 'don' ? `${esc(lui().nom)} t'a rendu tous tes PV !` : lui().choix ? '' : `${esc(lui().nom)} peut te rendre tous tes PV.`} Choisis une récompense.` : `Choisis une seule récompense. ${esc(lui().nom)} choisit la sienne.`}</p><div class="gains">
-          ${lui().coule && !m.coule ? `<button class="gain don" data-gain="don">${COEUR}<strong>Réparer ${esc(lui().nom)}</strong><span>Son navire a coulé. Il passe de ${lui().pv} à ${lui().pvMax} PV.</span></button><span class="ou">ou</span>` : ''}
-          <button class="gain" data-gain="pv">${COEUR}<strong>+${g.pv} PV</strong><span>Tu as ${m.pv} PV sur ${m.pvMax}.</span></button><span class="ou">ou</span>
-          <div class="lot">${m.offre.map(id => `<button class="carte" data-gain="carte" data-id="${id}">${face(id)}</button>`).join('')}</div><span class="ou">ou</span>
-          <button class="gain" data-gain="or">${PIECE}<strong>+${g.or} or</strong><span>La boutique n'existe pas encore.</span></button></div></div>`;
+      const l = esc(lui().nom), offert = lui().choix === 'don', titre = boss ? 'Le Kraken est vaincu !' : 'Victoire !', etat = m.coule ? `<p>${offert ? `${l} t'a rendu tous tes PV !` : `Ton navire a coulé, il revient avec ${A.REGLES.retourPV} PV.${lui().choix ? '' : ` ${l} peut te rendre tous tes PV.`}`}</p>` : '';
+      d.innerHTML = m.choix && m.renfort ? `<div class="voilet"><h2>${m.choix === 'don' ? `${l} est réparé` : 'Choix faits'}</h2>${etat}<p>${l} choisit encore. ${suivant ? 'Quelque chose remue sous l\'eau…' : 'Le combat suivant commence juste après.'}</p></div>`
+        : !m.choix ? `<div class="voilet"><h2>${titre}</h2>${etat}<p><b>Choix 1 sur 2 :</b> une carte ou de l'or.</p><div class="gains">
+          ${lui().coule && !m.coule ? `<button class="gain don" data-gain="don">${COEUR}<strong>Réparer ${l}</strong><span>Il revient à ${lui().pvMax} PV. Tu n'auras rien d'autre, pas même un renfort.</span></button><span class="ou">ou</span>` : ''}
+          <div class="lot">${m.offre.map(id => `<button class="carte" data-gain="carte" data-id="${id}">${face(id, m)}</button>`).join('')}</div><span class="ou">ou</span>
+          <button class="gain" data-gain="or">${PIECE}<strong>+${g.or} or</strong><span>La boutique n'existe pas encore.</span></button></div></div>`
+        : `<div class="voilet"><h2>Ton renfort</h2>${etat}<p><b>Choix 2 sur 2 :</b> il reste toute la partie.</p><div class="gains">${g.renforts.map(k => `<button class="gain" data-renfort="${k}">${renfort(k)}<strong>${A.RENFORTS[k].nom}</strong><span>${A.RENFORTS[k].desc}</span><em>${k === 'coque' ? `Tu as ${m.pv} PV sur ${m.pvMax}.` : m[k] ? `Tu as déjà +${m[k]}.` : ''}</em></button>`).join('')}</div></div>`;
       $$('[data-gain]').forEach(b => { b.onclick = () => agir({ type: 'recompense', quoi: b.dataset.gain, id: b.dataset.id }); });
+      $$('[data-renfort]').forEach(b => { b.onclick = () => agir({ type: 'renfort', id: b.dataset.renfort }); });
     } else if (v.phase === 'fin') {
       const n = v.combat - 1;
       d.innerHTML = `<div class="voilet"><h2>Vos deux navires ont coulé</h2><p>${n ? `Vous avez gagné ${n} combat${n > 1 ? 's' : ''}.` : 'Les pirates gagnent dès le premier combat.'}</p><button class="fort" id="encore">Recommencer la campagne</button></div>`;
@@ -2330,7 +2410,7 @@ const Campagne = (() => {
     enFile = true;
     try {
       const s = fig(f), nom = q => q === v.p ? 'Toi' : v.joueurs[q].nom;
-      if (f.t === 'carte') { if (f.p !== v.p) { const c = centre('#j-' + f.p, .3); if (c) { const d = poserElement('carte carte-jouee', c); d.innerHTML = face(f.carte); anime(d, [{ transform: 'translate(-50%,-30%) scale(.3)' }, { transform: 'translate(-50%,-50%) scale(1.08)', offset: .15 }, { transform: 'translate(-50%,-50%)', offset: .25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-60%)', opacity: 0 }], 1150); } son('sort'); await attendre(700); } }
+      if (f.t === 'carte') { if (f.p !== v.p) { const c = centre('#j-' + f.p, .3); if (c) { const d = poserElement('carte carte-jouee', c); d.innerHTML = face(f.carte, v.joueurs[f.p]); anime(d, [{ transform: 'translate(-50%,-30%) scale(.3)' }, { transform: 'translate(-50%,-50%) scale(1.08)', offset: .15 }, { transform: 'translate(-50%,-50%)', offset: .25 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-60%)', opacity: 0 }], 1150); } son('sort'); await attendre(700); } }
       else if (f.t === 'tir') { elan('#j-' + f.de, 14, -8); son('tir'); await lancer('#j-' + f.de, s, 1.6, .6); boum(s); secouer(s); if (f.bloque) chiffre(s, `Bloqué ${f.bloque}`, 'garde'); if (f.n) chiffre(s, '−' + f.n); noter(f, vue); await attendre(150); }
       else if (f.t === 'mort') { son('mort'); const e = $(s); if (e) e.classList.add('mort'); const b = $(`[data-ennemi="${f.sur}"]`); if (b) b.classList.add('mort'); await attendre(450); }
       else if (f.t === 'attrape') { elan('#f-' + f.sur, -70, 30); secouer('#j-' + f.p, 16); serrer(f.p, true); son('recu'); await annoncer(f.p === v.p ? 'Une tentacule t\'attrape !' : `${nom(f.p)} est attrapé !`); await attendre(250); }
@@ -2345,7 +2425,7 @@ const Campagne = (() => {
       else if (f.t === 'mana') { chiffre(s, '+1 mana', 'mot'); son('sort'); await attendre(120); }
       else if (f.t === 'pioche') { chiffre(s, '+1 carte', 'mot'); await attendre(120); }
       else if (f.t === 'appat') { chiffre(s, 'Par ici !', 'mot'); await attendre(200); }
-      else if (f.t === 'ennemis') { rendreBas(); await attendre(250); await annoncer('Les ennemis attaquent'); }
+      else if (f.t === 'ennemis') { rendreBas(); peindreOrdre(true); await attendre(250); await annoncer('Les ennemis attaquent'); }
       else if (f.t === 'brule') { chiffre(s, `Feu −${f.n}`); son('recu'); noter(f, vue); await attendre(450); }
       else if (f.t === 'repare') { chiffre(s, `+${f.n} PV`, 'soin'); son('soin'); noter(f, vue); await attendre(450); }
       else if (f.t === 'pille') { await lancer('#j-' + f.p, '#f-' + f.sur, 1.4, .7, 'piece'); son('vole'); chiffre('#f-' + f.sur, `Vole ${f.n} or (${f.p === v.p ? 'à toi' : nom(f.p)})`, 'mot'); await attendre(900); }
@@ -2354,7 +2434,7 @@ const Campagne = (() => {
       else if (f.t === 'vole') { elan('#f-' + f.sur, -120, 70); await lancer('#j-' + f.p, '#f-' + f.sur, 1.4, .7, 'carte-volee'); son('vole'); chiffre('#f-' + f.sur, `Vole ${C[f.carte].nom} (${f.p === v.p ? 'à toi' : nom(f.p)})`, 'mot'); await attendre(900); }
       else if (f.t === 'recu') { elan('#f-' + f.de, -60, 34); await lancer('#f-' + f.de, '#j-' + f.p, .6, 1.7, 'croc'); boum('#j-' + f.p); secouer('#j-' + f.p, 16); son(f.n ? 'recu' : 'bouclier'); if (f.bloque) chiffre('#j-' + f.p, `Bloqué ${f.bloque}`, 'garde'); if (f.n) chiffre('#j-' + f.p, '−' + f.n); noter(f, vue); await attendre(480); }
       else if (f.t === 'coule') { son('mort'); $('#j-' + f.p).classList.add('mort'); await annoncer(f.p === v.p ? 'Ton navire coule !' : `${v.joueurs[f.p].nom} coule !`); await attendre(400); }
-      else if (f.t === 'tour' && f.n > 1) { son('tour'); await annoncer(f.p == null ? 'À vous de jouer' : f.p === v.p ? 'À toi de jouer' : `Au tour de ${nom(f.p)}`, true); }
+      else if (f.t === 'tour' && f.n > 1) { son('tour'); await annoncer(debutDe(f.p), true); }
       else if (f.t === 'main') { if (f.p === v.p) son('tour'); await annoncer(f.p !== v.p ? `Au tour de ${nom(f.p)}` : f.encore ? 'Tu peux rejouer !' : 'À toi de jouer', true); }
     } finally { enFile = false; pvVus.clear(); }
   }
@@ -2362,11 +2442,11 @@ const Campagne = (() => {
   // ---------- Règles, clavier, démarrage ----------
   $('#c-regles .corps').innerHTML = `<p>Vous êtes deux, contre les ennemis en face. Coulez-les tous avant qu'ils ne coulent vos deux navires.</p>
     <h3>Un tour</h3><ul><li>${A.REGLES.tourParTour ? 'L\'un joue, puis l\'autre, puis les ennemis. Le premier à jouer change à chaque tour.' : 'Vous jouez en même temps.'} Chacun a ${A.REGLES.mana} mana et ${A.REGLES.pioche} cartes. Un écrou, c'est 1 mana : ceux en haut d'une carte sont son prix.</li><li>Clique sur une carte, puis sur sa cible. Les touches 1 à 9 choisissent une carte, E finit le tour.</li><li>Au-dessus de chaque ennemi, tu vois ce qu'il prépare, ses dégâts et qui il vise. Une ligne rouge va de l'ennemi vers le navire visé. Le contour jaune veut dire que c'est toi.</li>${A.REGLES.tourParTour ? '<li>Si ton équipier te donne du mana ou une carte après ton tour, tu peux rejouer.</li>' : ''}<li>Quand vous avez fini tous les deux, les ennemis jouent. Les cartes pas jouées partent à la défausse.</li></ul>
-    <h3>Bouclier et vie</h3><ul><li>Le bouclier encaisse les coups avant la vie, puis disparaît au début de votre tour suivant.</li><li>Un navire coulé revient avec ${A.REGLES.retourPV} PV si l'autre gagne le combat. Le survivant peut aussi lui rendre tous ses PV, à la place de sa récompense.</li><li>La mouette vole une carte. Coule-la pour la récupérer tout de suite ; sinon, elle revient au combat suivant.</li></ul>
+    <h3>Bouclier et vie</h3><ul><li>Le bouclier encaisse les coups avant la vie, puis disparaît au début de votre tour suivant.</li><li>Un navire coulé revient avec ${A.REGLES.retourPV} PV si l'autre gagne le combat. Le survivant peut aussi lui rendre tous ses PV, à la place de ses deux choix.</li><li>La mouette vole une carte. Coule-la pour la récupérer tout de suite ; sinon, elle revient au combat suivant.</li></ul>
     <h3>Les vedettes</h3><ul><li><b>Grise :</b> elle attaque et protège les siens.</li><li><b>Rouge :</b> elle tape fort.</li><li><b>Verte :</b> elle répare l'ennemi le plus abîmé.</li><li><b>Jaune :</b> elle vole votre or. Coule-la pour le récupérer.</li><li><b>Noire :</b> l'élite, très solide. Elle arrive tous les 3 combats.</li></ul>
     <h3>Le Kraken</h3><ul><li>Le boss arrive au ${A.REGLES.boss}e combat. Vos navires sont réparés jusqu'à ${A.REGLES.avantBoss} PV avant de l'affronter.</li><li>Tant qu'il a une tentacule, son corps est intouchable. Seul le filet marche sur lui.</li><li>Une tentacule peut attraper ton navire : tu as 1 mana de moins par tour. Coupez-la et tu récupères ton mana tout de suite.</li><li>À la moitié de sa vie, il enrage. Il tape plus fort et son encre cache soit ses dégâts, soit sa cible.</li></ul>
-    <h3>Après le combat</h3><p>Chacun choisit une récompense, puis un combat plus dur commence avec les PV qui vous restent.</p>
-    <h3>Les cartes</h3><ul class="liste">${Object.values(C).map(c => `<li>${drap(c.drapeau)}<span><b>${esc(c.nom)}</b>, ${c.cout} mana<br>${esc(c.desc)}</span></li>`).join('')}</ul>`;
+    <h3>Après le combat</h3><ul><li>Chaque ennemi coulé vous rend ${A.REGLES.soinMort} PV à tous les deux. Les tentacules ne comptent pas.</li><li>Chacun choisit une carte ou de l'or, puis un renfort gardé toute la partie :<br>${Object.values(A.RENFORTS).map(r => `<b>${r.nom} :</b> ${r.desc}${r.boss ? ' Seulement après le Kraken.' : ''}`).join('<br>')}</li><li>Les combats sont de plus en plus durs.</li></ul><h3>Les cartes qui se consument</h3><p>Une fois jouées, elles disparaissent jusqu'à la fin du combat. Elles reviennent au suivant.</p>
+    <h3>Les cartes</h3><ul class="liste">${Object.entries(C).map(([id, c]) => `<li>${drap(c.drapeau)}<span><b>${esc(c.nom)}</b>, ${c.cout} mana<br>${esc(A.texte(id))}${c.unique ? ' Se consume.' : ''}</span></li>`).join('')}</ul>`;
   document.addEventListener('click', e => { if (e.target.closest('[data-c-regles]')) $('#c-regles').showModal(); });
   $('#oui-depart').onclick = () => { quitter(); accueil(); };
   document.addEventListener('keydown', e => {
