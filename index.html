@@ -98,7 +98,11 @@ nav{display:flex;gap:8px}nav button{padding:7px 11px;font-size:14px}
 .combat.mon-tour::after{content:"";position:fixed;inset:0;z-index:4;pointer-events:none;border:5px solid var(--jaune)}
 .rappel{position:fixed;left:0;right:0;top:34%;z-index:5;pointer-events:none;text-align:center;padding:18px;background:var(--jaune);color:var(--encre);animation:rappel 1.9s ease-out forwards}.rappel strong{font:400 64px/1 "Saira Stencil One",Impact,sans-serif}
 @keyframes rappel{0%{transform:translateX(-100%)}14%,82%{transform:none;opacity:1}100%{opacity:0}}
-.cases .dernier{background:#f7c331e6;box-shadow:inset 0 0 0 2px var(--encre)}.cases .dernier.eau::after{background:var(--encre)}.cases .dernier.vu::after{border-color:var(--encre)}.cases .dernier.vise{background:#fff}
+.cases .dernier{box-shadow:inset 0 0 0 1.5px #ffeeb0b3}
+.chez-moi .releve{border:2px dashed var(--encre);background:#14262b1f}.zone-sonar{position:absolute;right:3px;top:3px;width:calc(var(--c)*.55);height:calc(var(--c)*.55)}.zone-sonar .logo-sonar{width:100%;height:100%;fill:var(--encre)}.zone-sonar .logo-sonar path{stroke:var(--encre)}
+.fantome.impossible .navire{opacity:.6}
+.rappel.sabote{background:var(--rouge);color:#fff}.rappel.sabote strong{font-size:48px}
+#histo .vole{display:flex;align-items:center;gap:7px;margin-top:5px;font-weight:600}#histo .vole .pavillon{width:35px;height:28px;outline:2px solid var(--jaune)}#journal .pavillon{display:inline-block;width:25px;height:20px;margin-left:7px;vertical-align:-5px;outline:1.5px solid var(--voile)}
 .cases .roche::after{width:84%;height:74%;background:#5b6b66;clip-path:polygon(8% 100%,0 62%,22% 30%,38% 38%,56% 0,78% 34%,100% 58%,92% 100%)}
 .cases .mine::after{width:46%;height:46%;border-radius:50%;background:var(--encre);box-shadow:0 0 0 3px var(--jaune)}
 .cases .leurre:not(.touche)::after{width:60%;height:34%;border:3px dashed var(--encre);border-radius:4px 50% 50% 4px;background:#fdfefb66}
@@ -252,7 +256,7 @@ const Moteur = (() => {
                  desc: ['Tire sur 1 case.', 'Tire sur 1 case. Si elle touche, pioche 1 carte.'] },
     double:    { nom: 'Double tir', drapeau: 'DOUBLE', cout: [2, 1], cible: 'ennemi',
                  desc: ['Tire sur 2 cases côte à côte, à l\'horizontale ou à la verticale.', 'Même effet, pour 1 mana de moins.'] },
-    sonar:     { nom: 'Sonar', drapeau: 'I', cout: [2, 1], cible: 'ennemi',
+    sonar:     { nom: 'Sonar', drapeau: 'I', cout: [4, 3], cible: 'ennemi',
                  desc: ['Compte les morceaux de navire encore intacts dans un carré de 3 × 3.', 'Même effet, pour 1 mana de moins.'] },
     salve:     { nom: 'Salve', drapeau: 'B', cout: [4, 3], cible: 'ennemi',
                  desc: ['Tire sur 3 cases côte à côte, à l\'horizontale ou à la verticale.', 'Même effet, pour 1 mana de moins.'] },
@@ -271,7 +275,7 @@ const Moteur = (() => {
     reparation:{ nom: 'Réparation', drapeau: 'W', cout: [3, 2], cible: 'case',
                  desc: ['Répare un morceau touché d\'un navire qui flotte encore.', 'Même effet, pour 1 mana de moins.'] },
     manoeuvre: { nom: 'Manœuvre', drapeau: 'D', cout: [3, 2], cible: 'navire',
-                 desc: ['Déplace au hasard un de tes navires intacts.', 'Même effet, pour 1 mana de moins.'] },
+                 desc: ['Déplace un de tes navires intacts où tu veux. Un sonar adverse le détecte s\'il entre dans sa zone.', 'Même effet, pour 1 mana de moins.'] },
     siphon:    { nom: 'Siphon', drapeau: 'S', cout: [2, 2], cible: null,
                  desc: ['Vole jusqu\'à 3 mana à l\'adversaire.', 'Vole jusqu\'à 4 mana à l\'adversaire.'] },
     mine:      { nom: 'Mine', drapeau: 'U', cout: [2, 2], cible: 'eau',
@@ -288,8 +292,8 @@ const Moteur = (() => {
                  desc: ['Vole une carte au hasard dans la main adverse. Elle rejoint ton paquet pour toute la partie.', 'Même effet, pour 1 mana de moins.'] },
     ravitail:  { nom: 'Ravitaillement', drapeau: 'Q', cout: [1, 1], cible: null,
                  desc: ['Pioche 2 cartes.', 'Pioche 3 cartes.'] },
-    sabotage:  { nom: 'Sabotage', drapeau: 'E', cout: [2, 1], cible: null,
-                 desc: ['L\'adversaire défausse une carte de sa main au hasard.', 'Même effet, pour 1 mana de moins.'] },
+    sabotage:  { nom: 'Sabotage', drapeau: 'E', cout: [2, 1], cible: null, cachee: true,
+                 desc: ['Piège la prochaine carte de tir adverse : chaque boulet a 1 chance sur 2 de tomber sur sa propre grille. Il ne sait pas que tu l\'as posé.', 'Même effet, pour 1 mana de moins.'] },
     explosif:  { nom: 'Boulet explosif', drapeau: 'F', cout: [2, 1], cible: null,
                  desc: ['Ton prochain Tir d\'appoint ou tir de canon frappe 5 cases en croix.', 'Même effet, pour 1 mana de moins.'] },
     blindage:  { nom: 'Blindage', drapeau: 'J', cout: [4, 3], cible: null,
@@ -307,7 +311,7 @@ const Moteur = (() => {
   // Cinq aptitudes, les mêmes pour les deux nations. sort : les 2 cartes ajoutées au paquet de départ.
   const CAPITAINES = {
     canon:   { titre: 'Canonnier', sorts: ['recharge', 'tir'], desc: 'À chaque tour, si son premier Tir d\'appoint touche, il récupère 1 mana.' },
-    vigie:   { titre: 'Vigie', sorts: ['sonar', 'espion'], desc: 'Commence avec un Sonar de plus en main. Ses Sonars coûtent 1 mana de moins.' },
+    vigie:   { titre: 'Vigie', sorts: ['tir', 'espion'], desc: 'Commence avec un Sonar de plus en main. Ses Sonars coûtent 1 mana de moins.' },
     rabot:   { titre: 'Charpentier', sorts: ['manoeuvre', 'manoeuvre'], desc: 'Commence avec une Réparation de plus en main. Sa première Réparation est gratuite.' },
     econome: { titre: 'Économe', sorts: ['siphon', 'siphon'], desc: 'Commence avec 2 mana de plus.' },
     cartes:  { titre: 'Joueur de cartes', sorts: ['double', 'double'], desc: 'Peut échanger 2 cartes par tour au lieu d\'une.' },
@@ -458,7 +462,7 @@ const Moteur = (() => {
         nom: nomPropre(noms[i]), offre: null, nation: null, capitaine: null, premierTir: true, reparationOfferte: false, victoires: 0,
         uid: 0, paquet: [], pioche: [], main: [], defausse: [], jouees: 0, amel: [], pret: false, mana: 0, tirs: 0, tours: 0,
         surcout: 0, surcoutAVenir: 0, butin: null,
-        navires: [], marques: {}, brises: [], dernier: { n: 0, l: [] }, vengeance: false, sondages: [], mines: [], leurres: [], historique: [], cartesJouees: 0, explosif: false, blindage: false, contre: false, dette: 0,
+        navires: [], marques: {}, brises: [], dernier: { n: 0, l: [] }, vengeance: false, sabote: false, sondages: [], mines: [], leurres: [], historique: [], cartesJouees: 0, explosif: false, blindage: false, contre: false, dette: 0,
       })),
     };
   }
@@ -489,6 +493,7 @@ const Moteur = (() => {
   }
   // La main de départ contient toujours de quoi tirer.
   const TIRS = ['tir', 'double'], OFFENSIVES = ['tir', 'pif', 'vengeance', 'double', 'salve', 'croix', 'eclair', 'torpille'];
+  const SABOTABLES = OFFENSIVES.filter(k => k !== 'pif'); // Tir au pif joue déjà à pile ou face
   function garantirTir(j) {
     if (j.main.some(k => TIRS.includes(k.id))) return;
     const i = j.pioche.findIndex(k => TIRS.includes(k.id));
@@ -523,7 +528,7 @@ const Moteur = (() => {
     e.phase = 'placement'; e.gagnantManche = null; e.tour = -1; e.numero = 0; e.dernierTour = 0; e.vibes = 0; e.manaMonte = false;
     for (const j of e.joueurs) Object.assign(j, {
       pret: false, mana: 0, tirs: 0, tours: 0, surcout: 0, surcoutAVenir: 0, butin: null,
-      navires: [], marques: {}, brises: [], dernier: { n: 0, l: [] }, vengeance: false, sondages: [], mines: [], leurres: [], historique: [], cartesJouees: 0, explosif: false, blindage: false, contre: false, dette: 0,
+      navires: [], marques: {}, brises: [], dernier: { n: 0, l: [] }, vengeance: false, sabote: false, sondages: [], mines: [], leurres: [], historique: [], cartesJouees: 0, explosif: false, blindage: false, contre: false, dette: 0,
     });
   }
 
@@ -830,6 +835,10 @@ const Moteur = (() => {
     return refus('Action inconnue.');
   }
 
+  // Un navire peut venir ici : ni rocher, ni case déjà jouée, ni autre navire, ni piège. Ses propres cases ne gênent pas.
+  const placeLibre = (j, n, w, rochers) => w.every(m => n.cases.includes(m) || (!rochers.includes(m) && (!j.marques[m] || j.marques[m] === 'vide')
+    && !j.navires.some(k => k.cases.includes(m)) && !j.mines.some(k => k.c === m) && !j.leurres.some(k => k.c === m)));
+
   function lancer(e, p, act, r) {
     const j = e.joueurs[p], q = 1 - p, adv = e.joueurs[q];
     const s = j.main.find(k => k.uid === act.uid);
@@ -848,25 +857,22 @@ const Moteur = (() => {
     if (s.id === 'bouclier' && protege(j, n)) refus(`${n.nom} : déjà protégé. Choisis un navire sans bouclier.`);
     if (s.id === 'reparation' && (!n || coule(n) || !n.touches.includes(c))) refus('Choisis un morceau touché d\'un navire à flot.');
     if ((s.id === 'mine' || s.id === 'leurre') && (n || j.leurres.some(m => m.c === c) || (j.marques[c] && j.marques[c] !== 'vide') || e.rochers.includes(c) || j.mines.some(m => m.c === c))) refus('Choisis une case d\'eau libre chez toi.');
+    if (s.id === 'sabotage' && adv.sabote) refus('Un sabotage est déjà en place.');
     if (s.id === 'contre' && j.contre) refus('Un contre-ordre est déjà posé.');
     if (s.id === 'explosif' && j.explosif) refus('Un boulet explosif est déjà chargé.');
     if (s.id === 'recharge' && !j.defausse.some(k => OFFENSIVES.includes(k.id))) refus('Aucune carte de tir dans ta défausse.');
     if (s.id === 'blindage' && j.blindage) refus('Ta flotte est déjà blindée.');
     if (s.id === 'blindage' && j.navires.every(k => coule(k) || protege(j, k))) refus('Tous tes navires sont déjà protégés.');
-    if (['sabotage', 'espion', 'potdevin'].includes(s.id) && !adv.main.length) refus('L\'adversaire n\'a aucune carte en main.');
+    if (['espion', 'potdevin'].includes(s.id) && !adv.main.length) refus('L\'adversaire n\'a aucune carte en main.');
     if (s.id === 'vengeance' && !j.vengeance) refus('Vengeance se joue seulement si tu as perdu un navire depuis ton dernier tour.');
     if (s.id === 'rhum' && j.mana >= manaMax(j)) refus('Ta réserve de mana est déjà pleine.');
     if (s.id === 'siphon' && !adv.mana) refus('L\'adversaire n\'a plus de mana.');
     if (s.id === 'manoeuvre') {
       if (!n || n.touches.length) refus('Choisis un de tes navires intacts.');
-      const l = [];
-      for (const v of [false, true]) for (let k = 0; k < T * T; k++) {
-        const w = cases(n.cases.length, k, v);
-        if (w && w.every(m => !e.rochers.includes(m) && (!j.marques[m] || j.marques[m] === 'vide')
-          && !n.cases.includes(m) && !navireEn(j, m) && !j.mines.some(i => i.c === m) && !j.leurres.some(i => i.c === m))) l.push({ w, v });
-      }
-      if (!l.length) refus('Plus de place pour déplacer ce navire.');
-      place = pioche(l, r);
+      place = cases(n.cases.length, act.vers, act.v === true);
+      if (!place) refus('Choisis une place entière dans la grille.');
+      if (place[0] === n.cases[0] && n.v === (act.v === true)) refus('Ton navire est déjà là.');
+      if (!placeLibre(j, n, place, e.rochers)) refus('La place est prise, ou l\'adversaire a déjà tiré là.');
     }
 
     j.mana -= prix; j.jouees++; e.coups++;
@@ -880,11 +886,23 @@ const Moteur = (() => {
       return e;
     }
     if (d.cachee) effet(e, 'cachee', { p }); else effet(e, 'sort', { p, sort: s.id, niv: s.niv });
-    const rang = e.journal.length, tir = k => frapper(e, q, k, r);
+    // Sabotage : chaque boulet a une chance sur deux de tomber chez le tireur, sur la même case si elle est libre.
+    const sabote = j.sabote && SABOTABLES.includes(s.id), devies = [];
+    if (sabote) { devoiler(adv, j.sabote); j.sabote = false; }
+    const chezSoi = k => !e.rochers.includes(k) && !['eau', 'touche', 'coule'].includes(j.marques[k]) && !j.mines.some(m => m.c === k) && !j.leurres.some(m => m.c === k);
+    const rang = e.journal.length, tir = k => {
+      if (!sabote || e.phase !== 'combat' || !jouable(k) || r() < .5) return frapper(e, q, k, r);
+      const libres = chezSoi(k) ? [k] : Array.from({ length: T * T }, (_, i) => i).filter(chezSoi);
+      if (!libres.length) return frapper(e, q, k, r);
+      const w = pioche(libres, r); devies.push(nomCase(w)); frapper(e, p, w, r); return 'devie';
+    };
     const bilan = l => {
       const t = l.filter(k => k === 'touche' || k === 'coule').length;
       note(e, p, `${d.nom} : ${t ? `${t} coup${t > 1 ? 's' : ''} au but !` : 'rien touché.'}`, `${j.nom} joue ${d.nom} : ${t ? `${t} coup${t > 1 ? 's' : ''} au but.` : 'rien touché.'}`, t ? 'touche' : 'magie');
       e.journal.splice(Math.min(rang, e.journal.length - 1), 0, e.journal.pop()); // la carte s'écrit avant ses conséquences
+      if (!sabote) return;
+      const nb = devies.length, ou = devies.join(', '); effet(e, 'sabote', { p, nb });
+      note(e, p, nb ? `Sabotage ! ${nb > 1 ? `${nb} boulets tombent` : 'Un boulet tombe'} chez toi : ${ou}.` : 'Tes canons étaient sabotés, mais tu as eu de la chance.', nb ? `Ton sabotage marche : ${nb > 1 ? `${nb} boulets tombent` : 'un boulet tombe'} chez ${j.nom} (${ou}).` : 'Ton sabotage n\'a dévié aucun boulet.', 'coule');
     };
     const annonce = moi => note(e, p, moi, d.cachee ? `${j.nom} joue une carte face cachée.` : `${j.nom} joue ${d.nom}.`, 'magie');
 
@@ -905,10 +923,12 @@ const Moteur = (() => {
       if (s.niv && e.phase === 'combat' && t.some(k => k === 'touche' || k === 'coule')) piocher(j, 1, r);
     }
     else if (s.id === 'torpille') {
-      const res = [];
-      for (const k of z) {
+      const res = [], versSoi = sabote && r() < .5; // la torpille compte pour un seul boulet
+      if (versSoi) for (const k of z) if (chezSoi(k)) { if (frapper(e, p, k, r) !== 'eau') { devies.push(nomCase(k)); break; } }
+      if (versSoi && !devies.length) devies.push('toute la ligne, sans rien toucher');
+      if (!versSoi) for (const k of z) {
         if (e.rochers.includes(k)) { if (res.length) break; continue; }
-        const t = tir(k);
+        const t = frapper(e, q, k, r);
         if (t) res.push(t);
         if (t && t !== 'eau') break;
       }
@@ -931,13 +951,17 @@ const Moteur = (() => {
     else if (s.id === 'tempete') { adv.surcoutAVenir += 1 + s.niv; annonce(`Tempête : les cartes adverses coûteront ${1 + s.niv} de plus.`); }
     else if (s.id === 'reparation') { n.touches = n.touches.filter(k => k !== c); j.marques[c] = 'vu'; compter(j, c, 1); effet(e, 'repare', { p, c }); note(e, p, `Morceau réparé en ${nomCase(c)}.`, `${j.nom} répare un morceau en ${nomCase(c)}.`, 'magie'); }
     else if (s.id === 'manoeuvre') {
-      n.sonde = false; j.brises = j.brises.filter(k => !n.cases.includes(k));
-      n.cases.forEach(k => { delete j.marques[k]; });
-      n.cases = place.w; n.v = place.v;
-      j.sondages = []; // les anciens relevés ne valent plus rien
-      place.w.forEach(k => { delete j.marques[k]; });
+      // Les sonars adverses restent en place : leur chiffre suit le navire.
+      const avant = j.sondages.map(k => k.n);
+      j.brises = j.brises.filter(k => !n.cases.includes(k));
+      n.cases.forEach(k => { delete j.marques[k]; compter(j, k, -1); });
+      n.cases = place; n.v = act.v === true;
+      place.forEach(k => compter(j, k, 1));
       Object.keys(j.marques).forEach(k => { if (j.marques[k] === 'vide') delete j.marques[k]; });
-      annonce(`${n.nom} : nouvelle position en ${nomCase(place.w[0])}.`);
+      for (const k of j.sondages) if (!carre(k.c).some(w => { const m = navireEn(j, w); return m && !m.touches.includes(w); })) carre(k.c).forEach(w => { if (!j.marques[w] && !e.rochers.includes(w)) j.marques[w] = 'vide'; });
+      const entres = j.sondages.filter((k, i) => k.n > avant[i]); n.sonde = entres.length > 0;
+      annonce(`${n.nom} : nouvelle position en ${nomCase(place[0])}${n.sonde ? ', détectée par un sonar adverse' : ''}.`);
+      if (n.sonde) { effet(e, 'sonde', { p, oui: true }); note1(e, q, `Ton sonar en ${entres.map(k => nomCase(k.c)).join(' et ')} détecte un navire qui arrive !`); }
     } else if (s.id === 'siphon') { const v = -donner(adv, -(3 + s.niv)); donner(j, v); note(e, p, `Tu voles ${v} mana.`, `${j.nom} te vole ${v} mana.`, 'magie'); }
     else if (s.id === 'mine') { j.mines.push({ c, niv: s.niv, h }); annonce(`Mine posée en ${nomCase(c)}.`); }
     else if (s.id === 'leurre') { j.leurres.push({ c, h }); annonce(`Leurre posé en ${nomCase(c)}.`); }
@@ -969,13 +993,12 @@ const Moteur = (() => {
       bilan(l);
     } else if (s.id === 'potdevin') { // la carte change de paquet pour de bon
       const k = pioche(adv.main, r); adv.main = adv.main.filter(m => m !== k); adv.paquet = adv.paquet.filter(m => m !== k); j.main.push(creerCarte(j, k.id, k.niv));
-      note(e, p, `Pot-de-vin : tu voles ${SORTS[k.id].nom} à ${adv.nom}.`, `${j.nom} soudoie ton équipage : il te vole ${SORTS[k.id].nom}.`, 'coule');
+      note(e, p, `Pot-de-vin : tu voles ${SORTS[k.id].nom} à ${adv.nom}.`, `${j.nom} soudoie ton équipage : il te vole ${SORTS[k.id].nom}.`, 'coule'); e.journal[e.journal.length - 1].carte = k.id; trace.vole = { id: k.id, niv: k.niv };
     }
     else if (s.id === 'tournee') { const a1 = piocher(j, 1 + s.niv, r), a2 = piocher(adv, 1, r); note(e, p, `Tournée générale : tu pioches ${a1}, ${adv.nom} pioche ${a2}.`, `${j.nom} offre sa tournée : tu pioches ${a2 || 'rien, ta main est pleine'}.`, 'magie'); }
     else if (s.id === 'ravitail') { const k = piocher(j, 2 + s.niv, r); annonce(`Ravitaillement : ${k} carte${k > 1 ? 's' : ''} piochée${k > 1 ? 's' : ''}.`); }
     else if (s.id === 'sabotage') {
-      const k = pioche(adv.main, r); adv.main = adv.main.filter(m => m !== k); adv.defausse.push(k);
-      note(e, p, `Sabotage : ${adv.nom} défausse ${SORTS[k.id].nom}.`, `${j.nom} joue Sabotage : tu défausses ${SORTS[k.id].nom}.`, 'magie');
+      adv.sabote = h; annonce('Sabotage en place : la prochaine carte de tir adverse va dévier.');
     } else if (s.id === 'espion') {
       annonce(`Main adverse : ${adv.main.map(k => SORTS[k.id].nom + (k.niv ? ' +' : '')).join(', ')}.`);
       if (s.niv) piocher(j, 1, r);
@@ -1004,20 +1027,20 @@ const Moteur = (() => {
     return JSON.parse(JSON.stringify({
       p, evenement: e.evenement && { ...e.evenement }, table: Math.ceil(e.numero / 2), manaTour: manaDuTour(e), refus: e.refus, blague: e.blague, phase: e.phase, manche: e.manche, monTour: e.phase === 'combat' && e.tour === p, mer: e.mer, rochers: e.rochers,
       gagnantManche: e.gagnantManche, gagnant: e.gagnant,
-      moi: { ...commun(j, p), offre: j.offre, choix: j.choix || 0, tirs: j.tirs, echange: j.echange || 0, bonus: !j.jouees && !j.aTire, tirGratuit: REGLES.tirGratuit, explosif: j.explosif, blindage: j.blindage, contre: !!j.contre, vengeance: j.vengeance, leurres: j.leurres.map(l => ({ c: l.c })), surcout: j.surcout,
+      moi: { ...commun(j, p), offre: j.offre, choix: j.choix || 0, tirs: j.tirs, echange: j.echange || 0, bonus: !j.jouees && !j.aTire, tirGratuit: REGLES.tirGratuit, explosif: j.explosif, blindage: j.blindage, contre: !!j.contre, sabotage: !!d.sabote, sondages: j.sondages.map(k => ({ c: k.c })), vengeance: j.vengeance, leurres: j.leurres.map(l => ({ c: l.c })), surcout: j.surcout,
         marques: Object.fromEntries(Object.entries(j.marques).filter(([, m]) => m !== 'vide')),
         navires: j.navires.map(n => ({ ...n, bouclier: protege(j, n) ? Math.max(1, n.bouclier) : 0, coule: coule(n) })), mines: j.mines, butin: j.butin && j.butin.length ? j.butin[0].map(id => ({ id, niv: nivButin(j, id) })) : null,
         main: j.main.map(s => ({ ...s, prix: cout(e, p, s) })),
         paquet: j.paquet.map(({ id, niv }) => ({ id, niv })) },   // sans l'ordre de la pioche
       lui: { ...commun(d, 1 - p), sondages: d.sondages.map(s => ({ c: s.c, n: Math.max(0, s.n) })),
-        jouees: d.cartesJouees, historique: d.historique.slice(-12).map(k => k.cachee ? { cachee: true } : { id: k.id, niv: k.niv, annulee: !!k.annulee }),
+        jouees: d.cartesJouees, historique: d.historique.slice(-12).map(k => k.cachee ? { cachee: true } : { id: k.id, niv: k.niv, annulee: !!k.annulee, vole: k.vole }),
         navires: d.navires.filter(n => fini || coule(n)).map(n => ({ nom: n.nom, cases: n.cases, v: n.v, touches: n.touches, coule: coule(n), bouclier: 0 })) },
       fx: e.fx.filter(f => f.pour == null || f.pour === p).map(({ pour, ...f }) => f), fxId: e.fxId,
-      journal: e.journal.filter(l => l.t[p] != null).slice(-40).map(l => ({ t: l.t[p], ton: l.ton, m: l.m })),
+      journal: e.journal.filter(l => l.t[p] != null).slice(-40).map(l => ({ t: l.t[p], ton: l.ton, m: l.m, carte: l.carte })),
     }));
   }
 
-  return { T, FLOTTE, NOMS_NAVIRES, REGLES, BASE, SORTS, CAPITAINES, NATIONS, BLAGUES, AMELIORATIONS, MERS, EVENEMENTS, nouveau, jouer, tricher, provoquer, vue, TOURNANTES, zone, cases, voisins, carre, placementHasard, placementValide, nomPropre, nomCase };
+  return { T, FLOTTE, NOMS_NAVIRES, REGLES, BASE, SORTS, CAPITAINES, NATIONS, BLAGUES, AMELIORATIONS, MERS, EVENEMENTS, nouveau, jouer, tricher, provoquer, vue, TOURNANTES, zone, cases, voisins, carre, placementHasard, placementValide, placeLibre, nomPropre, nomCase };
 })();
 if (typeof module !== 'undefined') module.exports = Moteur;
 
@@ -1077,14 +1100,19 @@ const Robot = ((M) => {
       if (k.id === 'ravitail' && v.moi.main.length < M.REGLES.main) return act();
       if (k.id === 'vengeance' && v.moi.vengeance) return act();
       if (k.id === 'potdevin' && v.lui.enMain) return act();
-      if (k.id === 'sabotage' && v.lui.enMain) return act();
+      if (k.id === 'sabotage' && !v.moi.sabotage) return act();
       if (k.id === 'blindage' && !v.moi.blindage && v.moi.navires.some(n => !n.coule && !n.bouclier)) return act();
       if (k.id === 'contre' && !v.moi.contre) return act();
       if (k.id === 'siphon' && v.lui.mana >= 2) return act();
       const flot = v.moi.navires.filter(n => !n.coule);
       if (k.id === 'bouclier') { const n = flot.find(q => q.touches.length && !q.bouclier) || flot.find(q => !q.bouclier); if (n) return act(n.cases[0]); }
       if (k.id === 'reparation') { const n = flot.find(q => q.touches.length); if (n) return act(n.touches[0]); }
-      if (k.id === 'manoeuvre') { const n = flot.find(q => !q.touches.length && q.cases.some(c => v.moi.marques[c] === 'vu')); if (n) return act(n.cases[0]); }
+      if (k.id === 'manoeuvre') { 
+        // Un navire repéré ou sondé part loin des sonars adverses
+        const n = flot.find(q => !q.touches.length && q.cases.some(c => v.moi.marques[c] === 'vu')) || flot.find(q => !q.touches.length && q.sonde), zones = new Set(v.moi.sondages.flatMap(q => M.carre(q.c)));
+        const l = n ? [false, true].flatMap(w => s.map((_, c) => ({ vers: c, v: w, k: M.cases(n.cases.length, c, w) }))).filter(q => q.k && !q.k.some(c => zones.has(c) || n.cases.includes(c)) && M.placeLibre(v.moi, n, q.k, v.rochers)) : [];
+        if (l.length) { const q = pioche(l, r); return { ...act(n.cases[0]), vers: q.vers, v: q.v }; }
+      }
       if ((k.id === 'mine' && v.moi.mines.length < 4) || (k.id === 'leurre' && v.moi.leurres.length < 4)) {
         const pris = new Set([...v.rochers, ...v.moi.navires.flatMap(n => n.cases), ...v.moi.mines.map(m => m.c), ...v.moi.leurres.map(m => m.c), ...Object.keys(v.moi.marques).map(Number)]);
         const l = s.map((_, c) => c).filter(c => !pris.has(c)); if (l.length) return act(pioche(l, r));
@@ -1372,7 +1400,7 @@ const Accueil = (() => {
 <script>
 // Affichage, commandes et son.
 (() => {
-  const M = Moteur, D = Dessins, VERSION = 11;
+  const M = Moteur, D = Dessins, VERSION = 12;
   const $ = s => document.querySelector(s);
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const doux = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1402,7 +1430,7 @@ const Accueil = (() => {
   }
 
   // ---------- Partie ----------
-  const sauver = () => { if (role === 'hote' || role === 'invite') memoire('navboom-reprise-11', { role, code, jeton, etat, nom: pref('navboom-nom') }); };
+  const sauver = () => { if (role === 'hote' || role === 'invite') memoire('navboom-reprise-12', { role, code, jeton, etat, nom: pref('navboom-nom') }); };
   function publier() {           // hôte et entraînement : le moteur tourne ici
     sauver();
     if (role === 'hote' && lien) lien.envoyer({ t: 'vue', vue: M.vue(etat, 1) });
@@ -1489,7 +1517,7 @@ const Accueil = (() => {
     });
   }
   function solo() { role = 'solo'; liaison = 'relie'; dernierFx = 0; etat = M.nouveau([M.nomPropre(pref('navboom-nom')), 'Ordinateur']); publier(); }
-  function quitter() { clearTimeout(minuterie); clearTimeout(relance); if (lien) lien.fermer(); toutFermer(); lien = etat = v = role = choisi = pose = nation = null; attenteReponse = false; sansSort = []; memoire('navboom-reprise-11', null); document.title = 'Navboom'; }
+  function quitter() { clearTimeout(minuterie); clearTimeout(relance); if (lien) lien.fermer(); toutFermer(); lien = etat = v = role = choisi = pose = nation = null; attenteReponse = false; sansSort = []; memoire('navboom-reprise-12', null); document.title = 'Navboom'; }
 
   // ---------- Écrans ----------
   let ecran = '';
@@ -1526,8 +1554,21 @@ const Accueil = (() => {
   const enMain = uid => v.moi.main.find(k => k.uid === uid);
   const cible = uid => { const k = uid != null && enMain(uid); return k ? M.SORTS[k.id].cible : null; };
   let vertical = false, survolee = null; // sens des tirs en ligne, et case survolée chez l'adversaire
+  let depl = null; // Manœuvre : le navire tenu { n, v, prise }, puis la case survolée
+  const deplacer = () => !!choisi && !!enMain(choisi) && enMain(choisi).id === 'manoeuvre';
+  function ancreDepl(c) { // première case du navire tenu, ramenée dans la grille
+    const l = depl.n.cases.length; let X = c % 9, Y = Math.floor(c / 9);
+    if (depl.v) Y = Math.min(Math.max(Y - depl.prise, 0), 9 - l); else X = Math.min(Math.max(X - depl.prise, 0), 9 - l);
+    return Y * 9 + X;
+  }
+  function montrerDepl(c) {
+    const f = $('#chez-moi .fx'); if (!f) return; f.querySelectorAll('.fantome').forEach(k => k.remove());
+    if (!depl || c == null) return; depl.sur = c; document.querySelectorAll('.vise').forEach(k => k.classList.remove('vise'));
+    const vers = ancreDepl(c), l = depl.n.cases.length, w = M.cases(l, vers, depl.v), ok = M.placeLibre(v.moi, depl.n, w, v.rochers), d = document.createElement('div');
+    d.className = 'fantome' + (ok ? '' : ' impossible'); d.innerHTML = poser(D.navire(l, depl.v, ok ? 'tenu' : 'impossible'), vers, l, depl.v); f.append(d);
+  }
   const tourne = uid => { const k = uid != null && enMain(uid); return !!k && M.TOURNANTES.includes(k.id); };
-  function tourner() { if (!tourne(choisi)) return; vertical = !vertical; marquerCibles(); consigne(); if (survolee != null) apercu('ennemi', survolee); }
+  function tourner() { if (depl) { depl.v = !depl.v; montrerDepl(depl.sur == null ? depl.n.cases[0] : depl.sur); return; } if (!tourne(choisi)) return; vertical = !vertical; marquerCibles(); consigne(); if (survolee != null) apercu('ennemi', survolee); }
   const chezMoi = uid => ['navire', 'case', 'eau'].includes(cible(uid));
   const verso = (n = '') => `<svg class="verso" viewBox="0 0 60 80" aria-hidden="true"><rect width="60" height="80" rx="5" fill="#d8342b"/><path fill="none" stroke="#fdfefb" stroke-width="3" d="M5 5H55V75H5zM30 18V60M18 48Q20 60 30 62Q40 60 42 48M22 30H38"/><circle cx="30" cy="15" r="4" fill="#fdfefb"/></svg>${n}`;
   function carte(k, prix) {
@@ -1561,6 +1602,11 @@ const Accueil = (() => {
       h += `<div class="releve" style="left:${z[0] % 9 / 9 * 100}%;top:${Math.floor(z[0] / 9) / 9 * 100}%;width:${w / 9 * 100}%;height:${z.length / w / 9 * 100}%"></div>`;
     }
     if (!ennemi && v.phase === 'combat') for (const n of navires) if (n.sonde && !n.coule) h += poser(D.alerte(), Math.min(...n.cases), n.cases.length, n.v);
+    // Zones écoutées par les sonars adverses, sur sa propre grille
+    if (id === 'chez-moi' && v.phase === 'combat') for (const s of j.sondages) {
+      const z = M.carre(s.c), w = new Set(z.map(c => c % 9)).size; if (z.every(c => ['eau', 'touche', 'coule'].includes(j.marques[c]))) continue;
+      h += `<div class="releve" title="Zone d'un sonar adverse" style="left:${z[0] % 9 / 9 * 100}%;top:${Math.floor(z[0] / 9) / 9 * 100}%;width:${w / 9 * 100}%;height:${z.length / w / 9 * 100}%"><span class="zone-sonar">${D.sonar()}</span></div>`;
+    }
     boite.querySelector('.flotte-grille').innerHTML = h;
     const brises = new Set((j.brises || []).filter(c => j.marques[c] === 'vu'));
     const recents = new Set(j.dernier || []);
@@ -1587,7 +1633,8 @@ const Accueil = (() => {
     let t = '';
     if (v.phase === 'combat') {
       if (v.moi.butin) t = 'Navire coulé ! Choisis ton butin.';
-      else if (s) t = `${M.SORTS[s.id].nom}, ${s.prix} mana. ` + M.SORTS[s.id].desc[s.niv] + (choisi === id && !survol ? { ennemi: ' Clique sur les eaux adverses.' + (tourne(id) ? ' Touche R ou clic droit pour tourner.' : ''), ligne: ` Clique sur une ${vertical ? 'colonne' : 'ligne'} adverse. Touche R ou clic droit pour tourner.`, navire: ' Clique sur un de tes navires.', case: ' Clique sur un de tes morceaux touchés.', eau: ' Clique sur une case d\'eau chez toi.' }[cible(id)] || '' : '');
+      else if (depl && !survol) t = `Clique sur la nouvelle place (${depl.n.nom}). Touche R ou clic droit pour tourner le navire.`;
+      else if (s) t = `${M.SORTS[s.id].nom}, ${s.prix} mana. ` + M.SORTS[s.id].desc[s.niv] + (choisi === id && !survol ? { ennemi: ' Clique sur les eaux adverses.' + (tourne(id) ? ' Touche R ou clic droit pour tourner.' : ''), ligne: ` Clique sur une ${vertical ? 'colonne' : 'ligne'} adverse. Touche R ou clic droit pour tourner.`, navire: deplacer() ? ' Clique sur le navire intact à déplacer.' : ' Clique sur un de tes navires.', case: ' Clique sur un de tes morceaux touchés.', eau: ' Clique sur une case d\'eau chez toi.' }[cible(id)] || '' : '');
       else if (echange) t = 'Clique sur la carte que tu veux échanger contre une nouvelle.';
       else if (v.monTour && !v.moi.tirGratuit) {
         const peut = v.moi.main.some(jouable);
@@ -1708,6 +1755,7 @@ const Accueil = (() => {
       monter('combat', `<header></header><p id="bandeau" hidden></p><main>${grille('ennemi', 'Eaux adverses')}<div class="droite"><div class="chez">${grille('chez-moi', 'Tes eaux')}<ol id="journal" aria-live="polite" aria-label="Journal de bord"></ol></div><div class="infos"><div id="flot"></div><section id="histo" aria-label="Cartes jouées par l'adversaire"></section></div></div></main><footer><p id="consigne" role="status"></p><div id="drisse"></div></footer>`);
       $('#ennemi .cadre').insertAdjacentHTML('beforebegin', '<button id="tourner" hidden></button>'); $('#tourner').onclick = tourner;
       $('#ennemi .cases').oncontextmenu = e => { if (tourne(choisi)) { e.preventDefault(); tourner(); } };
+      $('#chez-moi .cases').oncontextmenu = e => { if (depl) { e.preventDefault(); tourner(); } };
       $('#ennemi .cases').onclick = e => viser(e, true);
       $('#chez-moi .cases').onclick = e => viser(e, false);
       for (const id of ['ennemi', 'chez-moi']) {
@@ -1720,9 +1768,9 @@ const Accueil = (() => {
     $('#app').classList.toggle('mon-tour', v.monTour);
     peindre('ennemi', v.lui, true); peindre('chez-moi', v.moi, false);
     const flot = (j, t) => `<p><span>${t}</span>${j.flot.map(n => `<svg viewBox="0 0 ${n.n * 12} 10" style="width:${n.n * 12}px" class="${n.coule ? 'coule' : ''}" role="img" aria-label="${esc(n.nom)}${n.coule ? ', coulé' : ', à flot'}"><path d="M1 1H${n.n * 12 - 6}L${n.n * 12 - 1} 5L${n.n * 12 - 6} 9H1z"/></svg>`).join('')}</p>`;
-    const actifs = [v.moi.contre && 'Contre-ordre', v.moi.blindage && 'Blindage', v.moi.explosif && 'Boulet explosif'].filter(Boolean);
+    const actifs = [v.moi.contre && 'Contre-ordre', v.moi.sabotage && 'Sabotage', v.moi.blindage && 'Blindage', v.moi.explosif && 'Boulet explosif'].filter(Boolean);
     $('#flot').innerHTML = `${flot(v.lui, 'Navires adverses')}<p><span>Mana adverse</span>${jauge(v.lui)}</p><p><span>Main adverse</span><span class="dos" role="img" aria-label="${esc(v.lui.enMain)} cartes">${Array.from({ length: Math.min(10, +v.lui.enMain || 0) }, () => verso()).join('')}</span></p>${actifs.length ? `<p class="court"><span>Tes effets en cours :</span><em>${actifs.join(', ')}</em></p>` : ''}${v.lui.amel.length ? `<p class="court"><span>Ses améliorations :</span><em>${v.lui.amel.map(k => `<span title="${esc((M.AMELIORATIONS[k] || {}).desc)}">${esc((M.AMELIORATIONS[k] || {}).nom)}</span>`).join(', ')}</em></p>` : ''}${v.moi.amel.length ? `<p class="court"><span>Tes améliorations :</span><em>${v.moi.amel.map(k => `<span title="${esc((M.AMELIORATIONS[k] || {}).desc)}">${esc((M.AMELIORATIONS[k] || {}).nom)}</span>`).join(', ')}</em></p>` : ''}`;
-    $('#journal').innerHTML = v.journal.slice().reverse().map(l => `<li class="${esc(l.ton)}">${esc(l.t)}</li>`).join('');
+    $('#journal').innerHTML = v.journal.slice().reverse().map(l => `<li class="${esc(l.ton)}">${esc(l.t)}${l.carte && a(M.SORTS, l.carte) ? D.pavillon(M.SORTS[l.carte].drapeau) : ''}</li>`).join('');
     historique(); drisse(); consigne();
   }
   let vuesAvant = -1;
@@ -1732,7 +1780,7 @@ const Accueil = (() => {
     const nom = k => k.cachee || !a(M.SORTS, k.id) ? 'Carte face cachée' : M.SORTS[k.id].nom + (k.niv ? ' +' : '');
     const texte = k => k.cachee || !a(M.SORTS, k.id) ? 'Elle se dévoilera quand elle agira.' : (k.annulee ? 'Annulée par ton contre-ordre. ' : '') + (M.SORTS[k.id].desc[1].startsWith('Même effet') ? M.SORTS[k.id].desc[0] : M.SORTS[k.id].desc[k.niv ? 1 : 0]);
     const total = v.lui.jouees, neuve = vuesAvant >= 0 && total > vuesAvant; vuesAvant = total;
-    b.innerHTML = `<h2>Cartes jouées par l'adversaire</h2>${l.length ? `<ol tabindex="0">${l.map((k, i) => `<li class="${i ? '' : neuve ? 'derniere entre' : 'derniere'}">${dessin(k)}<div><b>${esc(nom(k))}</b><p>${esc(texte(k))}</p></div></li>`).join('')}</ol>` : '<p>Aucune carte pour le moment.</p>'}`;
+    b.innerHTML = `<h2>Cartes jouées par l'adversaire</h2>${l.length ? `<ol tabindex="0">${l.map((k, i) => `<li class="${i ? '' : neuve ? 'derniere entre' : 'derniere'}">${dessin(k)}<div><b>${esc(nom(k))}</b><p>${esc(texte(k))}</p>${k.vole && a(M.SORTS, k.vole.id) ? `<span class="vole">${D.pavillon(M.SORTS[k.vole.id].drapeau)}Volée : ${esc(M.SORTS[k.vole.id].nom)}${k.vole.niv ? ' +' : ''}</span>` : ''}</div></li>`).join('')}</ol>` : '<p>Aucune carte pour le moment.</p>'}`;
   }
 
   function drisse() {
@@ -1808,9 +1856,11 @@ const Accueil = (() => {
     survol = null; marquerCibles(); consigne();
   }
   function marquerCibles() {
+    if (!deplacer()) depl = null;
+    if (!depl) montrerDepl(null);
     const chez = chezMoi(choisi), pret = v.monTour && !v.moi.butin;
     $('#ennemi').classList.toggle('visable', !!pret && !chez && !!(choisi || v.moi.tirs)); $('#chez-moi').classList.toggle('visable', !!pret && !!chez);
-    const tr = $('#tourner'); tr.hidden = !pret || !tourne(choisi); tr.innerHTML = `<i class="${vertical ? 'debout' : ''}"></i>Tourner le tir <kbd>R</kbd>`; tr.setAttribute('aria-label', `Tourner le tir, sens actuel : ${vertical ? 'vertical' : 'horizontal'}`);
+    const tr = $('#tourner'); tr.hidden = !pret || !(depl || tourne(choisi)); tr.innerHTML = depl ? 'Tourner le navire <kbd>R</kbd>' : `<i class="${vertical ? 'debout' : ''}"></i>Tourner le tir <kbd>R</kbd>`; tr.setAttribute('aria-label', depl ? 'Tourner le navire' : `Tourner le tir, sens actuel : ${vertical ? 'vertical' : 'horizontal'}`);
     const pris = new Set(choisi && enMain(choisi).id === 'bouclier' ? v.moi.navires.filter(n => n.bouclier && !n.coule).flatMap(n => n.cases) : []);
     document.querySelectorAll('#chez-moi [data-c]').forEach(b => { b.classList.toggle('refuse', pris.has(+b.dataset.c)); });
   }
@@ -1821,11 +1871,24 @@ const Accueil = (() => {
     if (!v.monTour) return message('Attends ton tour.', true);
     if (v.moi.butin) return message('Choisis d\'abord ton butin.', true);
     const chez = chezMoi(choisi);
-    if (choisi) { if (!!chez === ennemi) return message(ennemi ? 'Cette carte se joue sur tes propres eaux.' : 'Cette carte se joue sur les eaux adverses.', true); return agir({ type: 'carte', uid: choisi, c, v: tourne(choisi) && vertical }); }
+    if (choisi) { if (!!chez === ennemi) return message(ennemi ? 'Cette carte se joue sur tes propres eaux.' : 'Cette carte se joue sur les eaux adverses.', true);
+      if (deplacer()) {
+        if (!depl) {
+          const n = v.moi.navires.find(k => k.cases.includes(c));
+          if (!n || n.touches.length) return message('Choisis un de tes navires intacts.', true);
+          depl = { n, v: n.v, prise: n.cases.indexOf(c), sur: c }; erreur = ''; marquerCibles(); montrerDepl(c); return consigne();
+        }
+        const vers = ancreDepl(c);
+        if (!M.placeLibre(v.moi, depl.n, M.cases(depl.n.cases.length, vers, depl.v), v.rochers)) return message('La place est prise, ou l\'adversaire a déjà tiré là.', true);
+        if (vers === depl.n.cases[0] && depl.v === depl.n.v) return message('Ton navire est déjà là.', true);
+        return agir({ type: 'carte', uid: choisi, c: depl.n.cases[0], vers, v: depl.v });
+      }
+      return agir({ type: 'carte', uid: choisi, c, v: tourne(choisi) && vertical }); }
     if (ennemi) { if (!v.moi.tirs) return message('Choisis d\'abord une carte de tir dans ta main.', true); agir({ type: 'tir', c }); }
   }
   function apercu(id, c) {
     if (id === 'ennemi') survolee = c;
+    if (id === 'chez-moi' && depl) return montrerDepl(c);
     document.querySelectorAll('.vise').forEach(b => b.classList.remove('vise'));
     if (c == null || !$('#' + id).classList.contains('visable')) return;
     let z = v.moi.explosif && !choisi ? M.zone('croix', c) : [c];
@@ -1848,6 +1911,7 @@ const Accueil = (() => {
       const id = f.p === v.p ? 'chez-moi' : 'ennemi';
       setTimeout(() => {
         if (f.type === 'tour') { if (f.p === (v && v.p)) rappeler(); return; }
+        if (f.type === 'sabote') { if (f.nb) { son('contre'); bande('sabote', f.p === (v && v.p) ? `Sabotage ! ${f.nb > 1 ? `${f.nb} boulets tombent` : 'Un boulet tombe'} chez toi` : 'Ton sabotage a marché !'); } return; }
         if (f.type === 'sonde') { if (f.oui) son('sonde'); return; }
         if (f.type === 'coule' && perdus.length && f.p === (v && v.p) && !dit) { dit = true; montrerPerte(perdus); }
         if (f.type === 'evenement' && f.ev === 'vibing') return montrerVibing();
@@ -1871,11 +1935,14 @@ const Accueil = (() => {
     clearTimeout(relance);
     if (!v || v.phase !== 'combat' || !v.monTour) return;
     if (!encore) relances = 0;
-    if ($('.annonce') || $('.jouee')) { relance = setTimeout(() => rappeler(encore), 300); return; } // jamais par-dessus une annonce ou une carte adverse
-    document.querySelectorAll('.rappel').forEach(k => k.remove());
-    const d = document.createElement('div'); d.className = 'rappel'; d.setAttribute('role', 'status'); d.innerHTML = `<strong>${encore ? 'C\'est toujours à toi !' : 'À toi de jouer !'}</strong>`;
-    document.body.append(d); setTimeout(() => d.remove(), 1900); son('tour');
+    if ($('.annonce') || $('.jouee') || $('.rappel.sabote')) { relance = setTimeout(() => rappeler(encore), 300); return; } // jamais par-dessus une annonce ou une carte adverse
+    bande('', encore ? 'C\'est toujours à toi !' : 'À toi de jouer !'); son('tour');
     attendre();
+  }
+  function bande(classe, texte) {
+    document.querySelectorAll('.rappel').forEach(k => k.remove());
+    const d = document.createElement('div'); d.className = 'rappel ' + classe; d.setAttribute('role', 'status'); d.innerHTML = `<strong>${esc(texte)}</strong>`;
+    document.body.append(d); setTimeout(() => d.remove(), 1900);
   }
   function attendre() { clearTimeout(relance); if (v && v.phase === 'combat' && v.monTour && relances < 3) relance = setTimeout(() => { relances++; rappeler(true); }, ATTENTE); }
   for (const t of ['pointerdown', 'pointermove', 'keydown']) addEventListener(t, () => { if (v && v.monTour && !$('.annonce') && !$('.jouee') && relance) attendre(); }, { passive: true });
@@ -1916,12 +1983,12 @@ const Accueil = (() => {
   function regles() {
     $('#regles .corps').innerHTML = `<h3>But</h3><p>Coule les 4 navires adverses avant de perdre les tiens.${M.REGLES.manches > 1 ? ` La partie va au premier capitaine qui gagne ${M.REGLES.manches} manches.` : ' Après la partie, une revanche repart de zéro si vous dites oui tous les deux.'}</p>
       <h3>Ton tour</h3><p>Tu pioches ${M.REGLES.pioche} cartes et tu gagnes ${M.REGLES.manaTour} mana${M.REGLES.manaTard ? ` (${M.REGLES.manaTour + M.REGLES.manaTard.plus} à partir du tour ${M.REGLES.manaTard.tour})` : ''}, jusqu'à ${M.REGLES.manaMax} en réserve. Joue autant de cartes que ton mana le permet. Il n'y a pas de tir gratuit : ce sont tes cartes qui tirent. Une fois par tour (deux avec le Joueur de cartes), tu peux échanger une carte de ta main contre une nouvelle. Clique sur « Finir le tour » quand tu as terminé. Si tu n'as rien joué, tu pioches 1 carte de plus.</p>
-      <h3>Ton paquet</h3><p>Tu commences avec 19 cartes : 4 Tirs d'appoint, 2 Doubles tirs, 2 Sonars, une Croix de feu, un Bouclier, une Réparation, un Ravitaillement, une Ration de rhum, un Tir au pif, une Tournée générale, une Vengeance, un Pot-de-vin et 2 cartes de ton capitaine. Tu en as ${M.REGLES.mainDebut} en main au départ, dont toujours une carte de tir, et ${M.REGLES.main} au plus. Double tir, Salve et Torpille se tournent avant de tirer : touche R, clic droit ou bouton « Tourner le tir ». Une carte jouée va dans la défausse et reviendra quand la pioche sera vide. Mine, Leurre et Contre-ordre se jouent face cachée : l'adversaire voit seulement qu'une carte a été posée.</p>
+      <h3>Ton paquet</h3><p>Tu commences avec 19 cartes : 4 Tirs d'appoint, 2 Doubles tirs, 2 Sonars, une Croix de feu, un Bouclier, une Réparation, un Ravitaillement, une Ration de rhum, un Tir au pif, une Tournée générale, une Vengeance, un Pot-de-vin et 2 cartes de ton capitaine. Tu en as ${M.REGLES.mainDebut} en main au départ, dont toujours une carte de tir, et ${M.REGLES.main} au plus. Double tir, Salve et Torpille se tournent avant de tirer : touche R, clic droit ou bouton « Tourner le tir ». Une carte jouée va dans la défausse et reviendra quand la pioche sera vide. Mine, Leurre, Sabotage et Contre-ordre se jouent face cachée : l'adversaire voit seulement qu'une carte a été posée.</p>
       <h3>Nations et capitaines</h3><p>Tu joues la France ou la Belgique. Les noms changent, mais les 5 aptitudes sont les mêmes des deux côtés.</p><ul>${Object.values(M.CAPITAINES).map(k => `<li><b>${esc(k.titre)}</b> : ${esc(k.desc)} Paquet : ${paquetDe(k).map(([q, n]) => `${n} ${esc(M.SORTS[q].nom)}`).join(' et ')}.</li>`).join('')}</ul>
       <h3>Butin</h3><p>Couler un navire te donne une carte parmi 3, qui rejoint ton paquet pour toute la partie. Si tu l'as déjà, tu reçois sa version améliorée.</p>
       <h3>Événements</h3><p>Un événement peut tomber sans prévenir. Il touche les deux joueurs de la même façon et dure un tour pour chacun.</p><ul>${Object.values(M.EVENEMENTS).map(k => `<li><b>${esc(k.nom)}</b> : ${esc(k.desc)}.</li>`).join('')}</ul>
       ${M.REGLES.manches > 1 ? `<h3>Escale</h3><p>Entre deux manches, le vainqueur choisit 1 amélioration et le perdant 2. Le perdant commence la manche suivante. La mer change aussi : marée magique, récifs ou canonnade.</p>` : ''}
-      <h3>Marques sur la grille</h3><p>Case jaune : le dernier tir. Rond blanc : à l'eau. Éclat rouge : touché. Cadre jaune : navire repéré mais intact. Petit trait : vide d'après le sonar. Carré vert avec le logo du sonar : le chiffre compte les morceaux encore intacts dans ce carré. Bouclier brisé : un bouclier a arrêté le coup, mais le navire est encore intact à cet endroit. Triangle jaune : ce navire vient d'être sondé par l'adversaire ; il disparaît à la fin de ton tour.</p>
+      <h3>Marques sur la grille</h3><p>Fin contour clair : le dernier tir. Rond blanc : à l'eau. Éclat rouge : touché. Cadre jaune : navire repéré mais intact. Petit trait : vide d'après le sonar. Carré vert avec le logo du sonar : le chiffre compte les morceaux encore intacts dans ce carré. Carré en pointillé sur tes eaux : zone d'un sonar adverse, qui reste active si tu y déplaces un navire. Bouclier brisé : un bouclier a arrêté le coup, mais le navire est encore intact à cet endroit. Triangle jaune : ce navire vient d'être sondé par l'adversaire ; il disparaît à la fin de ton tour.</p>
       <h3>Toutes les cartes</h3><ul class="liste">${Object.values(M.SORTS).map(s => `<li>${D.pavillon(s.drapeau)}<div><b>${esc(s.nom)}, ${s.cout[0]} mana</b><p>${esc(s.desc[0])}</p><p>Amélioré : ${esc(s.desc[1].charAt(0).toLowerCase() + s.desc[1].slice(1))}</p></div></li>`).join('')}</ul>`;
     $('#regles').showModal();
   }
@@ -1995,7 +2062,7 @@ const Accueil = (() => {
     dire({ t: 'pret' });
   }
 
-  const reprise = memoire('navboom-reprise-11');
+  const reprise = memoire('navboom-reprise-12');
   if (banc) demarrerMoitie();
   else if (reprise && reprise.role === 'hote' && reprise.etat && reprise.jeton) heberger(reprise);
   else if (reprise && reprise.role === 'invite' && reprise.jeton) rejoindre(reprise.code, reprise);
