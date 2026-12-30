@@ -434,11 +434,12 @@ button.calme{--b:var(--creme);background:#283858}.boite .calme{--b:#283858;backg
 .cible.vise,.quai-joueur.vise,.cible.vise:hover,.quai-joueur.vise:hover,.cible.vise:focus-visible,.quai-joueur.vise:focus-visible{outline:none;background:none}
 .plaque.vise:not(.moi){--b:#181c28}.plaque.moi.vise{--b:#e8a010}.plaque.vise:hover{background:var(--creme)}.plaque.vise.visee{--b:#48a8f8}
 .figurine.visee.ennemi .tangue{filter:drop-shadow(var(--px) 0 0 #ffe878) drop-shadow(calc(var(--px)*-1) 0 0 #ffe878) drop-shadow(0 var(--px) 0 #ffe878) drop-shadow(0 calc(var(--px)*-1) 0 #ffe878)}
-.figurine.visee.joueur .tangue{animation:halo 1.1s steps(4) infinite alternate}
-@keyframes halo{from{filter:drop-shadow(var(--px) 0 0 #3890e8) drop-shadow(calc(var(--px)*-1) 0 0 #3890e8) drop-shadow(0 calc(var(--px)*-1) 0 #3890e8) drop-shadow(0 0 2px #60b8ff)}to{filter:drop-shadow(var(--px) 0 0 #a8e0ff) drop-shadow(calc(var(--px)*-1) 0 0 #a8e0ff) drop-shadow(0 calc(var(--px)*-1) 0 #a8e0ff) drop-shadow(0 0 12px #60b8ff)}}
+.contour{display:none;position:absolute;left:calc(var(--px)*-6);top:calc(var(--px)*-6);width:calc((var(--w) + 12)*var(--px));height:calc((var(--l) + 12)*var(--px));background-size:400% 100%;image-rendering:pixelated;animation:contours 2.6s steps(4) infinite;pointer-events:none}.visee .contour{display:block}
+@keyframes contours{from{background-position:0 0}to{background-position:calc((var(--w) + 12)*var(--px)*-4) 0}}
+.contour+.contour{animation:contours 2.6s steps(4) infinite,lueur 1.1s steps(4) infinite alternate;will-change:opacity}@keyframes lueur{from{opacity:0}to{opacity:1}}.contour~.sprite{position:relative}
+#j-1 .contour{animation-delay:-1.1s}
 /* Sans souris, un repère discret reste autour des cibles possibles */
 @media(hover:none){.cible.vise{outline:var(--px) dashed #f7c33199}.quai-joueur.vise{outline:var(--px) dashed #60b8ff99}}
-@media(prefers-reduced-motion:reduce){.figurine.visee.joueur .tangue{filter:drop-shadow(var(--px) 0 0 #60b8ff) drop-shadow(calc(var(--px)*-1) 0 0 #60b8ff) drop-shadow(0 calc(var(--px)*-1) 0 #60b8ff)}}
 
 /* Acte 2 : les Caraïbes et le Hollandais volant */
 .nuit .mer-pixel{filter:grayscale(.7) brightness(.6)}.nuit::before{content:"";position:absolute;inset:0;z-index:0;background:#0c386070;pointer-events:none}
@@ -474,7 +475,7 @@ const Images = { campagne: { baleine: { src: 'data:image/png;base64,iVBORw0KGgoA
 </script>
 <script>
 // Numéro de version, commun au duel et à la campagne : +1 à chaque version publiée.
-const VERSION_JEU = 22, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
+const VERSION_JEU = 23, VERSION_TEXTE = 'V0.' + String(VERSION_JEU).padStart(3, '0');
 
 </script>
 <script>
@@ -2142,14 +2143,34 @@ const Pixels = (() => {
     }
     x.globalAlpha = 1;
   }
-  // Flèche de la carte choisie : des losanges dorés qui grossissent jusqu'au curseur. sans vers : on efface.
-  function fleche(c, de, vers, accroche, t) {
+  // Contour bleu d'un navire, calculé une seule fois : l'animer avec des filtres faisait ramer le jeu.
+  // Deux planches de 4 images, comme le sprite : le bord foncé, puis le bord clair avec sa lueur, que le style fait apparaître et disparaître.
+  const BORD = 6, contours = new Map();
+  function contour(n) {
+    if (contours.has(n)) return contours.get(n);
+    const p = new Promise(ok => { const im = new Image(); im.onload = () => {
+      const [w, h] = taille(n), W = w + 2 * BORD, H = h + 2 * BORD, l = document.createElement('canvas'); l.width = w * 4; l.height = h; const x = l.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const a = x.getImageData(0, 0, w * 4, h).data;
+      ok([[[56, 144, 232], 1], [[168, 224, 255], BORD]].map(([c, r]) => {
+        const z = document.createElement('canvas'); z.width = W * 4; z.height = H; const y = z.getContext('2d'), o = y.createImageData(W * 4, H);
+        for (let f = 0; f < 4; f++) for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+          let d = 99; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const k = Math.abs(i) + Math.abs(j) < 2 ? 1 : Math.hypot(i, j); if (k >= d || k > r) continue; const u = X - BORD + i, v = Y - BORD + j; if (u >= 0 && u < w && v >= 0 && v < h && a[(v * w * 4 + f * w + u) * 4 + 3] > 127) d = k; }
+          if (d < 99) o.data.set([...(d > 1 ? [96, 184, 255] : c), d <= 1 ? 255 : Math.round(150 * (1 - (d - 1) / r))], (Y * W * 4 + f * W + X) * 4);
+        }
+        y.putImageData(o, 0, 0); return z.toDataURL();
+      })); }; im.src = S[n].src; });
+    contours.set(n, p); return p;
+  }
+  // Pose le contour sous le navire e (caché tant qu'il n'est pas visé)
+  const border = (e, n) => contour(n).then(l => { if (e && e.isConnected && !e.querySelector('.contour')) e.insertAdjacentHTML('afterbegin', l.map(s => `<i class="contour" style="background-image:url(${s})"></i>`).join('')); });
+  // Flèche de la carte choisie : des losanges qui grossissent jusqu'au curseur, dorés vers un ennemi, bleus vers un allié. sans vers : on efface.
+  function fleche(c, de, vers, accroche, t, ami) {
+    const cle = vers ? [innerWidth, innerHeight, px, ...de, ...vers, accroche, t, ami].join() : ''; if (c.dataset.vue === cle) return; c.dataset.vue = cle; // rien n'a bougé : on ne redessine pas
     const w = Math.ceil(innerWidth / px), h = Math.ceil(innerHeight / px); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.width = w * px + 'px'; c.style.height = h * px + 'px'; }
     const x = c.getContext('2d'); x.clearRect(0, 0, w, h); if (!vers) return;
     const [ax, ay, bx, by] = [...de, ...vers].map(n => n / px), L = Math.hypot(bx - ax, by - ay); if (L < 14) return;
     const cx = ax + (bx - ax) * .15, cy = by - Math.max(6, L * .12), P = u => [(1 - u) ** 2 * ax + 2 * u * (1 - u) * cx + u * u * bx, (1 - u) ** 2 * ay + 2 * u * (1 - u) * cy + u * u * by];
     const losange = (X, Y, r, couleur) => { x.fillStyle = couleur; for (let j = -r; j <= r; j++) x.fillRect(X - r + Math.abs(j), Y + j, 2 * (r - Math.abs(j)) + 1, 1); };
-    const n = Math.max(3, Math.round(L / 11)), or = accroche ? '#ffe878' : '#f0b030', pointes = [];
+    const n = Math.max(3, Math.round(L / 11)), or = ami ? accroche ? '#a8e0ff' : '#48a8f8' : accroche ? '#ffe878' : '#f0b030', pointes = [];
     for (let i = 0; i < n; i++) { const u = (i + (t % 6) / 6) / n; if (u < .93) pointes.push([...P(u).map(Math.round), 2 + Math.round(u * 2)]); }
     pointes.forEach(([X, Y, r]) => losange(X, Y, r + 1, '#181c28')); pointes.forEach(([X, Y, r]) => losange(X, Y, r, or));
     const p = P(.94), g = Math.atan2(by - p[1], bx - p[0]), T = accroche ? 13 : 11;
@@ -2157,7 +2178,7 @@ const Pixels = (() => {
   }
   // Image de l'encart, sur la page d'accueil du duel (un pixel dessiné = un pixel de page)
   const affiche = () => `<span class="affiche" style="background-image:url(${S.decor.src});image-rendering:pixelated">${bande('cuirasse')}${bande('vedetteRouge')}</span>`;
-  return { sprite, vignette, taille, petit, preparer, mer, animer, affiche, surImage, viser, fleche };
+  return { sprite, vignette, taille, petit, preparer, mer, animer, affiche, surImage, viser, fleche, border };
 })();
 
 </script>
@@ -2338,7 +2359,7 @@ const Campagne = (() => {
     monte = v.combat; vues = new Set(); if (v.tour === 1) { const n = partie, p = v.actif; const arrivee = kraken() ? 'Le Kraken surgit !' : hollandais() ? 'Le Hollandais volant sort de la brume !' : v.combat === A.REGLES.boss + 1 ? 'Acte 2 : les Caraïbes' : ''; if (arrivee) { son(contreBoss() ? 'mort' : 'fin'); annoncer(arrivee, !contreBoss()).then(() => attendre(300)).then(() => n === partie && annoncer(debutDe(p), true)); } else annoncer(debutDe(p), true); }
     $('#son').onclick = e => { muet = !muet; pref('navboom-muet', muet ? '1' : '0'); e.target.textContent = `Son ${muet ? 'coupé' : 'actif'}`; e.target.setAttribute('aria-pressed', !muet); };
     $('#quitter').onclick = () => $('#depart').showModal();
-    $$('[data-ennemi]').forEach(b => { const u = +b.dataset.ennemi; b.onclick = () => viser('ennemi', u); b.onmouseenter = () => { survole = u; visees(); }; b.onmouseleave = () => { survole = null; visees(); }; }); survole = null; Pixels.surImage(visees);
+    $$('[data-ennemi]').forEach(b => { const u = +b.dataset.ennemi; b.onclick = () => viser('ennemi', u); b.onmouseenter = () => { survole = u; visees(); }; b.onmouseleave = () => { survole = null; visees(); }; }); survole = null; Pixels.surImage(visees); v.joueurs.forEach((j, q) => Pixels.border($(`#j-${q} .tangue`), NAVIRES[q]));
     $$('[data-ami]').forEach(b => { b.onclick = () => viser('ami', +b.dataset.ami); });
   }
   let vues = new Set(), survole = null;
@@ -2428,10 +2449,10 @@ const Campagne = (() => {
     const vu = !z ? '' : z.dataset.ennemi ? '#f-' + z.dataset.ennemi : '#j-' + z.dataset.ami;
     $$('.figurine.visee').forEach(f => { if ('#' + f.id !== vu) f.classList.remove('visee'); }); if (vu) $(vu).classList.add('visee');
     $$('.plaque').forEach(b => b.classList.toggle('visee', !!z && z.dataset.ami === b.dataset.ami));
-    const carte = genre === 'ennemi' && $('.carte.choisi'), scene = $('.scene');
+    const carte = genre && $('.carte.choisi'), scene = $('.scene');
     if (!carte) return Pixels.fleche(c);
     const r = carte.getBoundingClientRect(), s = scene.getBoundingClientRect(), m = vu ? centre(vu) : null, vers = m ? [m[0] + s.left, m[1] + s.top] : souris;
-    Pixels.fleche(c, [r.left + r.width / 2, r.top + 8], vers, !!m, doux ? 0 : t);
+    Pixels.fleche(c, [r.left + r.width / 2, r.top + 8], vers, !!m, doux ? 0 : t, genre === 'ami');
     if (!animee && !doux) { animee = true; requestAnimationFrame(function suite() { if (carteChoisie() && $('.fleche')) { pointer(); requestAnimationFrame(suite); } else { animee = false; pointer(); } }); }
   }
   const zoneDe = e => e.target.closest && e.target.closest('.cible,.quai-joueur,.plaque');
